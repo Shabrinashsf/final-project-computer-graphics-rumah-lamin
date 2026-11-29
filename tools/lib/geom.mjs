@@ -9,6 +9,14 @@ function mat(name, texture, color = 0xffffff, roughness = 0.9) {
   return m;
 }
 
+// Cut-out ornament (RGBA texture): alpha-tested, visible from both sides, no shadow fringes.
+function cutout(name, texture) {
+  const m = mat(name, texture, 0xffffff, 0.8);
+  m.alphaTest = 0.5;
+  m.side = THREE.DoubleSide;
+  return m;
+}
+
 export const MAT = {
   kayuGelap: mat('Kayu_Gelap', 'eksterior/kayu_gelap.png'),
   kayuUlin: mat('Kayu_Ulin', 'eksterior/kayu_ulin.png'),
@@ -18,6 +26,11 @@ export const MAT = {
   motifUsei: mat('Motif_Usei', 'eksterior/motif_usei.jpg', 0xffffff, 0.8),   // front wall, veranda side
   motifDalam: mat('Motif_Dalam', 'interior/motif_dalam.jpg', 0xffffff, 0.8), // walls inside tilong/amin/atang
   motifPagar: mat('Motif_Pagar', 'eksterior/motif_pagar.png', 0xffffff, 0.8), // veranda railing panels
+  sirap: mat('Sirap', 'atap/sirap.png', 0xffffff, 0.85),                        // wooden roof shingles
+  lisplang: mat('Lisplang', 'eksterior/motif_pagar.png', 0xffffff, 0.8),         // eave/rake boards (same motif as the railing)
+  ornamenTengah: cutout('Ornamen_Tengah', 'atap/ornamen_tengah.png'),            // ridge centre ornament
+  ornamenUjung: cutout('Ornamen_Ujung', 'atap/ornamen_ujung.png'),               // ridge end ornament (mirror via UVs)
+  ornamenKecil: cutout('Ornamen_Kecil', 'atap/ornamen_kecil.png'),               // small ornament (usei roofs)
   whitebox: mat('Whitebox', null, 0xbfbfbf, 1),
   collider: mat('Collider', null, 0xff00ff, 1),
 };

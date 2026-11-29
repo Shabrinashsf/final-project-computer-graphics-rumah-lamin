@@ -90,6 +90,13 @@ export function writeGLB(outPath, root) {
     if (mat.userData?.texture) pbr.baseColorTexture = { index: addTexture(mat.userData.texture) };
     const out = { name: mat.name || `mat_${json.materials.length}`, pbrMetallicRoughness: pbr };
     if (mat.side === THREE.DoubleSide) out.doubleSided = true;
+    // Cut-outs (ornaments): alphaTest > 0 → MASK with that cutoff; real transparency → BLEND.
+    if (mat.alphaTest > 0) {
+      out.alphaMode = 'MASK';
+      out.alphaCutoff = mat.alphaTest;
+    } else if (mat.transparent) {
+      out.alphaMode = 'BLEND';
+    }
     json.materials.push(out);
     const idx = json.materials.length - 1;
     materialIndex.set(mat, idx);

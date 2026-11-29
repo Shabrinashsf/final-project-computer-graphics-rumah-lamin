@@ -165,3 +165,24 @@ test('meterUVs: v = 1 - b/tile on side faces; tile scales', () => {
     }
   }
 });
+
+test('cut-out materials are written as alphaMode MASK with their cutoff, double-sided', () => {
+  const m = new THREE.MeshStandardMaterial({ name: 'Cutout', alphaTest: 0.5, side: THREE.DoubleSide });
+  m.userData.texture = 'eksterior/kayu_ulin.png';
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
+  plane.name = 'ornamen';
+  const file = path.join(os.tmpdir(), `cutout-${process.pid}.glb`);
+  writeGLB(file, group('g', plane));
+  const json = parseRaw(fs.readFileSync(file));
+  const out = json.materials.find((x) => x.name === 'Cutout');
+  assert.equal(out.alphaMode, 'MASK');
+  assert.equal(out.alphaCutoff, 0.5);
+  assert.equal(out.doubleSided, true);
+  assert.equal(json.materials.length, 1);
+});
+
+test('opaque materials carry no alphaMode', () => {
+  const file = path.join(os.tmpdir(), `opaque-${process.pid}.glb`);
+  writeGLB(file, group('g', box('b', MAT.kayuUlin, 1, 1, 1)));
+  assert.equal(parseRaw(fs.readFileSync(file)).materials[0].alphaMode, undefined);
+});
