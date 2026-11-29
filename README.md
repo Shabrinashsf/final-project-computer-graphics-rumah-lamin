@@ -12,7 +12,8 @@ npm run dev        # open the viewer
 ```
 
 In the viewer: drag to orbit, press **F** to walk (click to lock the mouse, WASD to move,
-Shift to run, Space to jump). The panel toggles placeholders, colliders and anchors and
+Shift to run, Space to jump, **L** or the Flashlight button for a flashlight to test lighting
+and look for gaps in the structure). The panel toggles placeholders, colliders and anchors and
 shows the assembly check.
 
 ## Scripts

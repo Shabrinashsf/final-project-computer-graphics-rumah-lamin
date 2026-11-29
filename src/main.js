@@ -10,6 +10,7 @@ import { makeAnchorHelpers, makeColliderHelpers, preparePlaceholderMaterials, se
 import { runCheck } from './viewer/report.js';
 import { loadHotspots, makeHotspotMarkers, pickHotspot } from './viewer/hotspots.js';
 import { PLAYER, createPlayerState, stepPlayer } from './walk/collision.js';
+import { createFlashlight, setFlashlight } from './walk/flashlight.js';
 
 const app = document.getElementById('app');
 const $ = (id) => document.getElementById(id);
@@ -30,6 +31,7 @@ scene.fog = new Fog(0x87ceeb, 90, 260);
 
 const camera = new PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.05, 400);
 camera.position.set(28, 14, 32);
+scene.add(camera); // so lights attached to the camera (flashlight) are part of the scene
 
 scene.add(new HemisphereLight(0xcfe8ff, 0x6b5b45, 1.0));
 const sun = new DirectionalLight(0xfff1d6, 2.6);
@@ -58,6 +60,19 @@ let savedOrbit = null;
 const modeInfo = $('mode-info');
 const crosshair = $('crosshair');
 
+// Flashlight (walk mode only): L or the HUD button toggles it.
+const flashlight = createFlashlight(camera);
+const flashBtn = $('btn-flashlight');
+function toggleFlashlight(on = !flashlight.visible) {
+  setFlashlight(flashlight, walking && on);
+  flashBtn.textContent = `Flashlight: ${flashlight.visible ? 'on' : 'off'} (L)`;
+  flashBtn.setAttribute('aria-pressed', String(flashlight.visible));
+}
+flashBtn.addEventListener('click', () => {
+  toggleFlashlight();
+  flashBtn.blur(); // keep F / L / Space going to the page
+});
+
 function setMode(walk) {
   walking = walk;
   if (walk) {
@@ -66,7 +81,7 @@ function setMode(walk) {
     player = createPlayerState();
     camera.rotation.set(0, 0, 0, 'YXZ'); // facing -Z
     camera.position.set(player.position.x, player.position.y + PLAYER.eye, player.position.z);
-    modeInfo.textContent = 'Walk (F: orbit) — click to look, WASD, Shift run, Space jump';
+    modeInfo.textContent = 'Walk (F: orbit) — click to look, WASD, Shift run, Space jump, L flashlight';
   } else {
     if (pointer.isLocked) pointer.unlock();
     keys.clear();
@@ -79,6 +94,8 @@ function setMode(walk) {
     modeInfo.textContent = 'Orbit (F: walk)';
   }
   crosshair.hidden = !walk;
+  flashBtn.hidden = !walk;
+  toggleFlashlight(false); // always start a walk with the light off; switch it off when leaving
 }
 
 const hotspotEl = $('hotspot');
@@ -107,6 +124,7 @@ function showHotspot(h) {
 }
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) { setMode(!walking); return; }
+  if (e.code === 'KeyL' && !e.repeat && walking) { toggleFlashlight(); return; }
   if (walking) {
     keys.add(e.code);
     if (e.code === 'Space') e.preventDefault();
