@@ -44,6 +44,7 @@
     ["atap*", "rangka"],
     ["tangga_*", "tanah"],
     ["tangga_*", "lantai"],
-    ["tangga_*", "pagar"]
+    ["tangga_*", "pagar"],
+    ["pagar", "tiang_usei"]
   ]
 }

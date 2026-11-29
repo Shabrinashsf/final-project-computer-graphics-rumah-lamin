@@ -10,7 +10,7 @@ import { MAT, boxFromMin, cylinder, collider, anchor, merge, group } from '../li
 import { wall } from '../lib/walls.mjs';
 import { writeGLB } from '../lib/glb-writer.mjs';
 import { tiang, tiangUkir } from './eksterior-tiang.mjs';
-import { tangga } from './eksterior-tangga.mjs';
+import { tangga, RAIL_X as STAIR_RAIL_X, NEWEL } from './eksterior-tangga.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../../parts/eksterior');
 const f2 = (n) => String(n).padStart(2, '0');
@@ -110,42 +110,69 @@ function dindingLuar() {
     anchor('anchor_rangka', 0, H, 0)); // roof frame (interior/rangka.glb) sits on the wall tops
 }
 
-// ---------------- pagar: usei railing with stair gaps ----------------
-// Local origin = deck front edge centre (world z 7). The railing runs along z = -0.1.
+// ---------------- pagar: usei railing between the usei posts ----------------
+// Local origin = deck front edge centre (world z 7). The front railing stands on the usei post
+// line (z = USEI_POST.z): each run goes from post to post, so the posts carry it. Each stair bay
+// gets an opening framed by two newel posts on the stair handrail lines (stair x ± STAIR_RAIL_X);
+// the stair handrails end in these newels. Side railings stand on the corner-post line (x = ±15)
+// and run from the corner post back to the front wall, with an end post against the wall.
 function pagar() {
-  const kayu = [], panels = [], cols = [];
-  const GAP = 1.75;                         // stair openings, centred on x = ±STAIR_X
-  const RAIL_TOP = 1.08;
-  const TILE_PAGAR = { u: 0.88 * (686 / 112), v: 0.88 };
-  const segs = [[-15.1, -STAIR_X - GAP / 2], [-STAIR_X + GAP / 2, STAIR_X - GAP / 2], [STAIR_X + GAP / 2, 15.1]];
+  if (NEWEL.z !== USEI_POST.z) throw new Error('stair newel line must be the usei post line');
+  const kayu = [], panels = [], cols = [], sides = { kiri: [], kanan: [] };
+  const RAIL_TOP = NEWEL.railTop;           // 1.08 above the deck
+  const T = 0.08;                            // rail thickness
+  const Z = USEI_POST.z, R = USEI_POST.r;
+  const TILE_PAGAR = { u: 0.9 * (686 / 112), v: 0.9 };
+  const FRONT_WALL = -6.9;                   // world z 0.1 (front wall outer face) in pagar-local z
 
-  // Front railing segments: bottom rail, handrail, motif panel, a short post at each end.
-  segs.forEach(([x0, x1], i) => {
-    kayu.push(boxFromMin(`rail_b${i}`, MAT.kayuGelap, x0, 0.04, -0.15, x1, 0.12, -0.05));
-    kayu.push(boxFromMin(`rail_t${i}`, MAT.kayuGelap, x0, 1.0, -0.16, x1, RAIL_TOP, -0.04));
-    panels.push(boxFromMin(`panel${i}`, MAT.motifPagar, x0, 0.12, -0.12, x1, 1.0, -0.08, TILE_PAGAR));
-    for (const x of [x0, x1]) kayu.push(boxFromMin(`rp${i}${x}`, MAT.kayuGelap, x - 0.05, 0, -0.15, x + 0.05, RAIL_TOP + 0.06, -0.05));
-    cols.push(collider(`col_pagar_depan_${i}`, x0, 0, -0.16, x1, RAIL_TOP, -0.04));
-  });
+  // One straight run of railing between two points on a line along x (front) or z (sides).
+  const run = (out, name, along, c, a0, a1) => {
+    const box = (n, mat, y0, y1, half, tile) => along === 'x'
+      ? boxFromMin(n, mat, a0, y0, c - half, a1, y1, c + half, tile)
+      : boxFromMin(n, mat, c - half, y0, a0, c + half, y1, a1, tile);
+    out.push(box(`${name}_bawah`, MAT.kayuGelap, 0, 0.1, T / 2));
+    out.push(box(`${name}_atas`, MAT.kayuGelap, 1.0, RAIL_TOP, T / 2 + 0.02));
+    panels.push({ side: along === 'x' ? null : (c < 0 ? 'kiri' : 'kanan'), mesh: box(`${name}_panel`, MAT.motifPagar, 0.1, 1.0, 0.02, TILE_PAGAR) });
+    cols.push(along === 'x'
+      ? collider(`col_${name}`, a0, 0, c - T / 2, a1, RAIL_TOP, c + T / 2)
+      : collider(`col_${name}`, c - T / 2, 0, a0, c + T / 2, RAIL_TOP, a1));
+  };
+  const post = (out, name, x, z, half = 0.06) => {
+    out.push(boxFromMin(name, MAT.kayuGelap, x - half, 0, z - half, x + half, RAIL_TOP + 0.06, z + half));
+    cols.push(collider(`col_${name}`, x - half, 0, z - half, x + half, RAIL_TOP + 0.06, z + half));
+  };
 
-  // Side railings at x = ±15.1, from the corner usei post back to the wall (world z 0.06).
-  for (const s of [-1, 1]) {
-    const x0 = s * 15.1 - 0.06, x1 = s * 15.1 + 0.06;
-    kayu.push(boxFromMin(`side_b${s}`, MAT.kayuGelap, x0, 0.04, -6.94, x1, 0.12, -0.45));
-    kayu.push(boxFromMin(`side_t${s}`, MAT.kayuGelap, x0, 1.0, -6.94, x1, RAIL_TOP, -0.45));
-    kayu.push(boxFromMin(`side_post${s}`, MAT.kayuGelap, x0, 0, -3.78, x1, RAIL_TOP, -3.62));
-    panels.push(boxFromMin(`side_panel${s}`, MAT.motifPagar, s * 15.1 - 0.02, 0.12, -6.94, s * 15.1 + 0.02, 1.0, -0.45, TILE_PAGAR));
-    cols.push(collider(`col_pagar_${s < 0 ? 'kiri' : 'kanan'}`, x0, 0, -6.94, x1, RAIL_TOP, -0.45));
+  // Front: bays between neighbouring usei posts (x = -15 … 15 every 2.5 m).
+  let i = 0;
+  for (let x = -15; x < 15 - 1e-9; x += 2.5) {
+    const a = x + R, b = x + 2.5 - R;
+    const stair = [-STAIR_X, STAIR_X].find((sx) => sx > a && sx < b);
+    if (stair === undefined) { run(kayu, `pagar_${i++}`, 'x', Z, a, b); continue; }
+    const g0 = stair - STAIR_RAIL_X, g1 = stair + STAIR_RAIL_X;
+    run(kayu, `pagar_${i++}`, 'x', Z, a, g0 - 0.06);
+    run(kayu, `pagar_${i++}`, 'x', Z, g1 + 0.06, b);
+    post(kayu, `newel_${i}_a`, g0, Z);
+    post(kayu, `newel_${i}_b`, g1, Z);
   }
 
-  const isSide = (m) => m.name.startsWith('side');
-  const isLeft = (m) => m.name.endsWith('-1');
+  // Sides: from the front wall (end post against the wall) to the corner usei post.
+  for (const [s, tag] of [[-1, 'kiri'], [1, 'kanan']]) {
+    const x = s * 15, z0 = FRONT_WALL + 0.12, z1 = Z - R;
+    post(sides[tag], `sisi_${tag}_tiang_dinding`, x, FRONT_WALL + 0.06);
+    const mid = (z0 + z1) / 2;
+    post(sides[tag], `sisi_${tag}_tiang_tengah`, x, mid);
+    run(sides[tag], `sisi_${tag}_a`, 'z', x, z0, mid - 0.06);
+    run(sides[tag], `sisi_${tag}_b`, 'z', x, mid + 0.06, z1);
+  }
+
+  const panelsOf = (side) => panels.filter((p) => p.side === side).map((p) => p.mesh);
   return group('pagar',
-    merge('pagar_kayu', kayu.filter((m) => !isSide(m))),
-    merge('pagar_panel', panels.filter((m) => !isSide(m))),
-    merge('pagar_sisi_kiri_kayu', kayu.filter((m) => isSide(m) && isLeft(m))),
-    merge('pagar_sisi_kanan_kayu', kayu.filter((m) => isSide(m) && !isLeft(m))),
-    panels.filter(isSide).map((m) => { m.name = `pagar_sisi_${isLeft(m) ? 'kiri' : 'kanan'}_panel`; return m; }),
+    merge('pagar_kayu', kayu),
+    merge('pagar_panel', panelsOf(null)),
+    merge('pagar_sisi_kiri_kayu', sides.kiri),
+    merge('pagar_sisi_kanan_kayu', sides.kanan),
+    merge('pagar_sisi_kiri_panel', panelsOf('kiri')),
+    merge('pagar_sisi_kanan_panel', panelsOf('kanan')),
     cols,
     anchor('anchor_base', 0, 0, 0));
 }

@@ -8,11 +8,16 @@
 //   colliders (walking depends on them, keep exactly):
 //            col_step_i  x ±0.65, y -1.8 … -0.18·i, z (i-1)·run … i·run
 //            col_rail_l / col_rail_r  x ∓(0.69 … 0.77), y -1.8 … 0.9, z 0 … 2.28
-//   extents  visible geometry within x ±0.85 (deck pillars stand 1.25 m to each side)
-import { MAT, box, boxFromMin, cylinder, collider, anchor, merge, group } from '../lib/geom.mjs';
+//   extents  visible geometry within x ±0.85 (deck pillars stand 1.25 m to each side); the
+//            handrails start at the usei railing's newel posts (stair-local z -0.3, 1.08 up)
+import * as THREE from 'three';
+import { MAT, boxFromMin, cylinder, collider, anchor, merge, group } from '../lib/geom.mjs';
 
 export const STEP = { n: 9, rise: 0.18, run: 2.28 / 9, halfW: 0.65 };
-const RAIL_X = 0.73; // handrail centre line
+export const RAIL_X = 0.73; // handrail centre line (the usei railing's newel posts stand on it too)
+// Top of the handrail: it runs into the newel post of the usei railing (pagar), which stands on
+// the usei post line (world z 6.7 = stair-local z -0.3) with its top rail at 1.08 above the deck.
+export const NEWEL = { z: -0.3, railTop: 1.08 };
 
 function colliders() {
   const { n, rise, run, halfW } = STEP;
@@ -30,34 +35,45 @@ function anchors() {
   ];
 }
 
-// Notched-log stair: two round log stringers, thick treads seated in the notches, round-pole rails.
+// Notched-log stair: two round log stringers, thick treads seated on them, round-pole handrails
+// whose posts are lapped onto the logs. Each handrail starts at a newel post of the usei railing
+// and ends on a foot post that stands on the ground, so nothing hangs in the air.
 const SLOPE = STEP.rise / STEP.run;
 const lineY = (z) => -SLOPE * (z + STEP.run / 2); // line through the middle of every tread top
+const LOG = { x: 0.62, r: 0.11, dy: -0.22 };      // log axis 0.22 below the tread line
+const UP = new THREE.Vector3(0, 1, 0);
 
-// Round pole along the slope between two z positions; centre line y = lineY(z) + dy.
-function slopedPole(name, mat, r, x, z0, z1, dy, seg = 10) {
-  const dz = z1 - z0, dyy = -SLOPE * dz, len = Math.hypot(dz, dyy);
-  const m = cylinder(name, mat, r, len, x, lineY((z0 + z1) / 2) + dy, (z0 + z1) / 2, seg, 0.5);
-  m.rotation.x = Math.atan2(dz, dyy);
+// Round pole between two points.
+function pole(name, mat, r, p0, p1, seg = 8) {
+  const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1);
+  const m = cylinder(name, mat, r, a.distanceTo(b), 0, 0, 0, seg, 0.5);
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(UP, b.clone().sub(a).normalize());
   return m;
 }
 
 export function tangga() {
   const { n, rise, run, halfW } = STEP;
   const treads = [], wood = [];
-  const logDy = -0.22; // log axis below the tread line: log top sits just under the tread tops
+  const zFoot = (n - 0.5) * run;                        // foot post, on the last step
+  const top = [NEWEL.z, NEWEL.railTop - 0.04];          // rail end inside the newel post, just under its cap
+  const foot = [zFoot, -rise * n + 0.9];                // 0.9 above the last tread
+  const railY = (z) => top[1] + (foot[1] - top[1]) * (z - top[0]) / (foot[0] - top[0]);
   for (const s of [-1, 1]) {
-    wood.push(slopedPole('log', MAT.kayuGelap, 0.11, s * 0.55, -0.1, n * run, logDy, 12));
-    // rail posts and sloped round rail
-    for (const i of [1, 4, 7, 9]) {
-      const z = (i - 0.5) * run, bottom = -rise * i - 0.1, top = lineY(z) + 0.9;
-      wood.push(cylinder('post', MAT.kayuGelap, 0.045, top - bottom, s * RAIL_X, (top + bottom) / 2, z, 8, 0.5));
+    const x = s * RAIL_X;
+    wood.push(pole('log', MAT.kayuGelap, LOG.r, [s * LOG.x, lineY(-0.1) + LOG.dy, -0.1], [s * LOG.x, lineY(n * run) + LOG.dy, n * run], 12));
+    // posts at steps 4 and 7: from the log axis (lapped onto the log's outer side) up to the rail
+    for (const i of [4, 7]) {
+      const z = (i - 0.5) * run;
+      wood.push(pole('post', MAT.kayuGelap, 0.045, [x, lineY(z) + LOG.dy, z], [x, railY(z) + 0.03, z], 8));
     }
-    wood.push(slopedPole('rail', MAT.kayuGelap, 0.04, s * RAIL_X, 0.1, n * run, 0.9, 8));
+    // foot post on the ground, and the handrail from the newel to the foot post
+    wood.push(pole('post_kaki', MAT.kayuGelap, 0.055, [x, -1.8, zFoot], [x, foot[1] + 0.05, zFoot], 8));
+    wood.push(pole('rail', MAT.kayuGelap, 0.04, [x, top[1], top[0]], [x, foot[1], foot[0]], 8));
   }
   for (let i = 1; i <= n; i++) {
-    const top = -rise * i, z0 = (i - 1) * run, z1 = i * run;
-    treads.push(boxFromMin(`tread_${i}`, MAT.kayuUlin, -halfW, top - 0.08, z0, halfW, top, z1));
+    const t = -rise * i, z0 = (i - 1) * run, z1 = i * run;
+    treads.push(boxFromMin(`tread_${i}`, MAT.kayuUlin, -halfW, t - 0.08, z0, halfW, t, z1));
   }
   return group('tangga', merge('tangga_treads', treads), merge('tangga_kayu', wood), colliders(), anchors());
 }

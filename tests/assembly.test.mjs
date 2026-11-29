@@ -263,3 +263,51 @@ test('world: statue placeholders stand on the ground beside both stairs', () => 
     }
   }
 });
+
+// ---- Joints: railing on the usei posts, stair handrails into the railing's newel posts ----
+const colliderBoxes = (id, prefix) => {
+  const inst = byId[id];
+  return parts[inst.component].meshes
+    .filter((m) => m.name.startsWith(prefix))
+    .map((m) => ({ name: m.name, box: new Box3(new Vector3(...m.min), new Vector3(...m.max)).applyMatrix4(inst.matrix.clone().multiply(m.matrix)) }));
+};
+
+test('joint: front railing stands on the deck, on the usei post line (z 6.7), between the posts', () => {
+  const b = bounds('pagar', 'pagar_kayu');
+  near(b.min.y, 1.8, 'railing on the deck (no gap)');
+  near((b.min.z + b.max.z) / 2, 6.7, 'railing centred on the usei post line');
+  const rails = colliderBoxes('pagar', 'col_pagar_');
+  const posts = colliderBoxes('tiang_usei', 'col_tiang_usei_').map((p) => p.box);
+  for (const { name, box } of rails) {
+    for (const end of [box.min.x, box.max.x]) {
+      const touchesPost = posts.some((p) => Math.abs(end - p.min.x) < 0.01 || Math.abs(end - p.max.x) < 0.01);
+      const touchesNewel = colliderBoxes('pagar', 'col_newel_').some(({ box: n }) => Math.abs(end - n.min.x) < 0.01 || Math.abs(end - n.max.x) < 0.01);
+      assert.ok(touchesPost || touchesNewel, `${name} end x=${end.toFixed(3)} is not held by a post or newel`);
+    }
+  }
+});
+
+test('joint: side railings run from the front wall to the corner post on x = ±15', () => {
+  for (const [tag, x] of [['kiri', -15], ['kanan', 15]]) {
+    const b = bounds('pagar', `pagar_sisi_${tag}_kayu`);
+    near((b.min.x + b.max.x) / 2, x, `${tag} side railing x`);
+    near(b.min.z, 0.1, `${tag} side railing starts at the front wall face`);
+    near(b.max.z, 6.7 - 0.12, `${tag} side railing ends at the corner usei post`);
+    near(b.min.y, 1.8, `${tag} side railing on the deck`);
+  }
+});
+
+test('joint: each stair handrail starts in a newel post of the railing and ends on a foot post on the ground', () => {
+  const newels = colliderBoxes('pagar', 'col_newel_').map((n) => n.box);
+  assert.equal(newels.length, 4);
+  for (const [id, x] of [['tangga_kiri', -13.75], ['tangga_kanan', 13.75]]) {
+    for (const nx of [x - 0.73, x + 0.73]) {
+      assert.ok(newels.some((n) => Math.abs((n.min.x + n.max.x) / 2 - nx) < 1e-3 && Math.abs((n.min.z + n.max.z) / 2 - 6.7) < 1e-3),
+        `${id}: no newel post at x=${nx}`);
+    }
+    const w = bounds(id, 'tangga_kayu');
+    assert.ok(w.min.z <= 6.7 + 0.05, `${id}: handrail does not reach the newel (min z ${w.min.z})`);
+    assert.ok(w.max.y <= 1.8 + 1.14 + EPS, `${id}: handrail above the newel top (${w.max.y})`);
+    assert.ok(w.min.y >= -0.25, `${id}: stair logs dug in deeper than 0.25 m (${w.min.y})`); // log feet are set into the ground
+  }
+});
