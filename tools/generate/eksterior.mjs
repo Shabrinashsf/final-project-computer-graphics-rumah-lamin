@@ -18,7 +18,8 @@ const f2 = (n) => String(n).padStart(2, '0');
 // Floor plan (docs/design/denah-rumah-lamin.png): stairs at the two front corners, doors into the
 // dalam amin at x = ±6.25, one pamen matai window in the middle of the front wall.
 export const STAIR_X = 13.75;      // stairs at the front corners, midway between deck pillars
-export const DOOR_X = 6.25;        // front doors, at the edges of the dalam amin
+export const DOOR_X = 6.25;
+const FRONT_ROW_Z = 6.7;           // front pillar row = usei post line (deck-local z 7 + USEI_POST.z)        // front doors, at the edges of the dalam amin
 const H = 3.0;                     // wall height above the deck
 const DOOR = { w: 0.85, h: 1.8 };
 const PAMEN = { w: 0.8, y0: 0.6, y1: 1.8 }; // pamen matai: 0.8 × 1.2 window, sill 0.6
@@ -33,8 +34,9 @@ function emit(name, root) {
 // ---------------- lantai: deck slab + atang deck, pillar grid, attachment anchors ----------------
 function lantai() {
   const kids = [
-    boxFromMin('lantai_slab', MAT.kayuUlin, -15.2, -0.2, -10.2, 15.2, 0, 7.0),
-    collider('col_lantai', -15.2, -0.2, -10.2, 15.2, 0, 7.0),
+    // x ±15.25: the carved corner pillars (radius ≤ 0.25) stay under the deck
+    boxFromMin('lantai_slab', MAT.kayuUlin, -15.25, -0.2, -10.2, 15.25, 0, 7.0),
+    collider('col_lantai', -15.25, -0.2, -10.2, 15.25, 0, 7.0),
     boxFromMin('lantai_atang', MAT.kayuUlin, -2.7, -0.2, -15.2, 2.7, 0, -10.2),
     collider('col_lantai_atang_0', -2.7, -0.2, -15.2, 2.7, 0, -10.2),
     anchor('anchor_base', 0, -1.8, 0),
@@ -44,12 +46,13 @@ function lantai() {
     anchor('anchor_tangga_kiri', -STAIR_X, 0, 7),
     anchor('anchor_tangga_kanan', STAIR_X, 0, 7),
   ];
-  // Pillar tops at y -0.2. The front row (z 6.8, seen from the yard) gets carved figure pillars
+  // Pillar tops at y -0.2. The front row sits on the usei post line (z 6.7 = USEI_POST.z + 7), so
+  // every usei post and the railing stand directly over a pillar. It gets carved figure pillars
   // (anchor_ukir_NN); everything else is a plain pillar (anchor_tiang_NN).
   let n = 0, u = 0;
   for (const z of [-10, -5, 0, 2.5, 5])
     for (let c = 0; c < 13; c++) kids.push(anchor(`anchor_tiang_${f2(n++)}`, -15 + 2.5 * c, -0.2, z));
-  for (let c = 0; c < 13; c++) kids.push(anchor(`anchor_ukir_${f2(u++)}`, -15 + 2.5 * c, -0.2, 6.8));
+  for (let c = 0; c < 13; c++) kids.push(anchor(`anchor_ukir_${f2(u++)}`, -15 + 2.5 * c, -0.2, FRONT_ROW_Z));
   for (const z of [-12.5, -15])
     for (const x of [-2.5, 0, 2.5]) kids.push(anchor(`anchor_tiang_${f2(n++)}`, x, -0.2, z));
   return group('lantai', kids);
@@ -118,6 +121,7 @@ function dindingLuar() {
 // and run from the corner post back to the front wall, with an end post against the wall.
 function pagar() {
   if (NEWEL.z !== USEI_POST.z) throw new Error('stair newel line must be the usei post line');
+  if (Math.abs(7 + USEI_POST.z - FRONT_ROW_Z) > 1e-9) throw new Error('usei posts must stand over the front pillar row');
   const kayu = [], panels = [], cols = [], sides = { kiri: [], kanan: [] };
   const RAIL_TOP = NEWEL.railTop;           // 1.08 above the deck
   const T = 0.08;                            // rail thickness

@@ -22,8 +22,8 @@ cosmetic at a joint, **Low** = polish or a placeholder that will be replaced.
 
 | # | Severity | Area (owner) | Finding | Evidence | Likely fix |
 |---|---|---|---|---|---|
-| S1 | High | Exterior (Ican) | The 13 usei posts do not stand over the deck pillars below them. The posts and the railing are on z 6.7, the front pillar row is on z 6.8. | `tiang_usei` posts: max offset to the nearest deck pillar 0.100 m; front pillars (`anchor_ukir_*`) at z 6.8 | Move the front pillar row to z 6.7 (or the usei post line to 6.8) so post, railing and pillar share one line |
-| S2 | High | Exterior (Ican) | Carved front pillars stick out past the deck edge. | `tiang_ukir` z 6.56 … 7.04 vs deck edge z 7.00; corner pillar x -15.24 vs deck edge -15.20 (4 cm each) | Follows from S1; moving the row to 6.7 fixes the front. Corner pillars: shrink the pedestal or widen the deck by 5 cm |
+| S1 | ✅ Fixed | Exterior (Ican) | The 13 usei posts do not stand over the deck pillars below them. The posts and the railing are on z 6.7, the front pillar row is on z 6.8. | `tiang_usei` posts: max offset to the nearest deck pillar 0.100 m; front pillars (`anchor_ukir_*`) at z 6.8 | Move the front pillar row to z 6.7 (or the usei post line to 6.8) so post, railing and pillar share one line |
+| S2 | ✅ Fixed | Exterior (Ican) | Carved front pillars stick out past the deck edge. | `tiang_ukir` z 6.56 … 7.04 vs deck edge z 7.00; corner pillar x -15.24 vs deck edge -15.20 (4 cm each) | Follows from S1; moving the row to 6.7 fixes the front. Corner pillars: shrink the pedestal or widen the deck by 5 cm |
 | S3 | High | Roof frame (Shab) + roofs (Aqil) | The main roof skin runs 0.8 m past the gable walls, but the last rafters stop at the walls. The purlins reach only 0.1 m past the walls and the ridge beam 0.3 m, so about 0.5–0.7 m of shingles at each gable end has nothing under it. | roof `atap_gable_sirap` x ±15.80, `atap_kayu` ±15.90; `rangka_kasau` ±15.03, `rangka_gording` ±15.30 | Add outriggers/purlin ends and a barge rafter at x ±15.8, or reduce the gable overhang to what the frame carries |
 | S4 | High | Interior (Shab) + deck (Ican) | The inner walls stand at x ±7, between the pillar lines at ±5 and ±7.5. There are no floor beams under them and no beam or plate on top of them; the roof tie beams are at x ±7.5 and ±5. The wall load goes into a 0.2 m slab with nothing under it, and the wall top is not tied to the frame. | `dinding_dalam` centre x ±7.00; pillar x … -7.5, -5 …; tie beams every 2.5 m from x -15 | Either move the inner walls to x ±7.5 (tilong 7.5 m instead of the plan's 8 m) or add a floor beam on x ±7 and a top plate. Keep the floor plan (8 m tilong): beam + plate is the plan-true option |
 | S5 | Medium | Roofs (Aqil) | The usei roof gable ends sit 0.45 m back from the main roof gable ends, so the side view shows two different overhangs. | usei kiri/kanan x to ±15.35 (skin) vs main ±15.80 | Give both the same gable overhang, or make the step deliberate (one value in the contract) |
@@ -32,9 +32,18 @@ cosmetic at a joint, **Low** = polish or a placeholder that will be replaced.
 | S8 | Medium | Roofs (Aqil) | The main roof's back fascia board (lisplang) runs straight through the atang junction. It is hidden inside the atang roof but still exists as a board across the valley. | `atap_lisplang` z -10.13 spans x ±15.83, atang roof x ±3.2 | Split the back fascia at x ±3.2 |
 | S9 | Medium | Deck / kolong (Ican) | The deck is one 0.2 m slab sitting directly on the pillar tops. There are no main beams (gelagar) on the pillar rows and no joists, which is what the walls, posts and stairs would bear on. | `lantai_slab` y 1.6 … 1.8; nothing between pillars (top 1.6) and the slab | Kolong structure task (already on the to-do list): beams on the pillar rows, joists across, slab on top. Fixes the support side of S1/S4 |
 | S10 | Low | Exterior (Ican) | Doorways and the pamen matai window are open holes. The door frames exist, but there are no door leaves, and the window frame is only on the outside face. | `dinding_depan_kusen` only on the outside; no door meshes | Door leaves (open position) and an inside window frame |
-| S11 | Low | Exterior (Ican) | The deck runs 0.3 m past the railing at the front (z 6.7 … 7.0) and 0.2 m at the sides (x ±15 … ±15.2). It is a narrow ledge outside the railing that nobody can walk on. | railing on z 6.7 / x ±15, deck edge z 7.0 / x ±15.2 | Fine as an eave drip ledge; or trim the deck to 6.85 / ±15.1 after S1 |
+| S11 | Low | Exterior (Ican) | The deck runs 0.3 m past the railing at the front (z 6.7 … 7.0) and 0.25 m at the sides (x ±15 … ±15.25). It is a narrow ledge outside the railing that nobody can walk on. | railing on z 6.7 / x ±15, deck edge z 7.0 / x ±15.2 | Fine as an eave drip ledge; the front ledge also covers the carved pillars (to z 6.94) |
 | S12 | Low | Props (Najib) | The statue placeholders follow the stairs to the corners. The outer statue of each stair stands beyond the house corner (x ±15.55). | `patung_tangga_kiri_kiri` x -15.90 … -15.20 | Decide statue positions when the real statues arrive (anchors on the stairs make this a one-line change) |
 | S13 | Low | Stairs (Ican) | The stair log feet are set 0.22 m into the ground, which is allowed and tested. The carved pillars on both sides are 0.22 m from the stair handrails. | `tangga_kayu` y -0.22; pillars at x -15 / -12.5, handrails at -14.48 / -13.02 | No action. Note: if the carved pillars get wider, keep at least 0.1 m clearance |
+
+## Fixed
+
+- **S1** (was High): the front pillar row moved from z 6.8 to z 6.7, the usei post line. Every usei
+  post and the railing now stand directly over a pillar. The generator refuses to build if the two
+  lines drift apart again, and a test checks it.
+- **S2** (was High): with the row on z 6.7 the carved pillars end at z 6.94, inside the deck edge
+  (7.0). The deck is 5 cm wider each side (x ±15.25) so the carved corner pillars (radius 0.243) stay
+  under it. A test checks that no pillar sticks out past the deck.
 
 ## Not problems (checked)
 
@@ -51,7 +60,7 @@ cosmetic at a joint, **Low** = polish or a placeholder that will be replaced.
 
 ## Suggested order
 
-1. S1 + S2 (one change in `tools/generate/eksterior.mjs`: the front pillar row).
+1. ~~S1 + S2~~ done.
 2. S9 kolong beams, then S4 (beam under the inner walls; plate on top with Shab).
 3. S3 + S7 frame overhangs (Shab) together with S5/S6/S8 roof trims (Aqil).
 4. S10 doors and window, S11/S12/S13 as polish.

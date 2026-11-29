@@ -83,16 +83,16 @@ test('contract: lantai has 84 pillar anchors (13 x 6 main grid + 3 x 2 atang) at
   const main = pillars.filter((p) => p.z >= -10 - EPS);
   assert.equal(main.length, 78);
   assert.equal(new Set(main.map((p) => p.x.toFixed(2))).size, 13);
-  assert.deepEqual([...new Set(main.map((p) => p.z.toFixed(2)))].map(Number).sort((a, b) => a - b), [-10, -5, 0, 2.5, 5, 6.8]);
+  assert.deepEqual([...new Set(main.map((p) => p.z.toFixed(2)))].map(Number).sort((a, b) => a - b), [-10, -5, 0, 2.5, 5, 6.7]);
   const atang = pillars.filter((p) => p.z < -10 - EPS);
   assert.deepEqual([...new Set(atang.map((p) => p.x.toFixed(2)))].map(Number).sort((a, b) => a - b), [-2.5, 0, 2.5]);
   assert.deepEqual([...new Set(atang.map((p) => p.z.toFixed(2)))].map(Number).sort((a, b) => a - b), [-15, -12.5]);
 });
 
-test('contract: the front row (z 6.8) is carved (anchor_ukir_*), every other pillar is plain', () => {
+test('contract: the front row (z 6.7) is carved (anchor_ukir_*), every other pillar is plain', () => {
   for (const [n, m] of Object.entries(parts.lantai.anchors)) {
-    if (n.startsWith('anchor_ukir_')) near(pos(m).z, 6.8, `${n} z`);
-    if (n.startsWith('anchor_tiang_')) assert.ok(pos(m).z < 6.8 - EPS, `${n} is on the front row`);
+    if (n.startsWith('anchor_ukir_')) near(pos(m).z, 6.7, `${n} z`);
+    if (n.startsWith('anchor_tiang_')) assert.ok(pos(m).z < 6.7 - EPS, `${n} is on the front row`);
   }
   assert.equal(Object.keys(parts.lantai.anchors).filter((n) => n.startsWith('anchor_ukir_')).length, 13);
 });
@@ -119,10 +119,10 @@ test('assembly: check passes (ground contact + no overlaps > 1 cm)', () => {
 });
 
 // ---- Contract section 5: key world dimensions ----
-test('world: deck slab y 1.6..1.8, x ±15.2, z -15.2..7.0', () => {
+test('world: deck slab y 1.6..1.8, x ±15.25, z -15.2..7.0', () => {
   const b = bounds('lantai');
   near(b.min.y, 1.6, 'deck bottom'); near(b.max.y, 1.8, 'deck top');
-  near(b.min.x, -15.2, 'deck -x'); near(b.max.x, 15.2, 'deck +x');
+  near(b.min.x, -15.25, 'deck -x'); near(b.max.x, 15.25, 'deck +x');
   near(b.min.z, -15.2, 'deck back (atang)'); near(b.max.z, 7.0, 'deck front');
 });
 
@@ -325,4 +325,23 @@ test('joint: roofs meet at the walls instead of crossing in front of them', () =
   // its front end is buried: at that z the main roof surface is above the atang ridge
   const mainY = 5.0 + 3.0 * (atang.max.z + 10.1) / 5.1;
   assert.ok(mainY >= atang.max.y - 0.25, `atang front end sticks out of the main roof (${atang.max.y} vs ${mainY})`);
+});
+
+test('joint: every usei post stands over a deck pillar, and every pillar stays under the deck', () => {
+  const centre = (b) => [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];
+  const pillarIds = solved.instances.filter((i) => i.component === 'tiang' || i.component === 'tiang_ukir').map((i) => i.id);
+  const pillars = pillarIds.map((id) => pos(byId[id].matrix));
+  for (const { name, box } of colliderBoxes('tiang_usei', 'col_tiang_usei_')) {
+    const [x, z] = centre(box);
+    const d = Math.min(...pillars.map((p) => Math.hypot(p.x - x, p.z - z)));
+    assert.ok(d < 1e-3, `${name} at (${x}, ${z}) is ${d.toFixed(3)} m off the nearest pillar`);
+  }
+  const deck = bounds('lantai', 'lantai_slab');
+  for (const id of pillarIds) {
+    const b = bounds(id);
+    const inMain = b.max.z <= deck.max.z + EPS && b.min.z >= -10.2 - 0.3;
+    if (!inMain) continue; // atang pillars sit under the atang deck
+    assert.ok(b.min.x >= deck.min.x - EPS && b.max.x <= deck.max.x + EPS && b.max.z <= deck.max.z + EPS,
+      `${id} sticks out past the deck edge (x ${b.min.x.toFixed(3)}..${b.max.x.toFixed(3)}, z max ${b.max.z.toFixed(3)})`);
+  }
 });

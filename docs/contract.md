@@ -13,7 +13,7 @@ a real model made in Blender) as long as it follows this contract.
 | Unit | 1 unit = 1 metre |
 | Up | +Y |
 | Front of house | +Z (the stairs and veranda face +Z) |
-| Long axis | X (house spans x = -15.2 … +15.2) |
+| Long axis | X (house spans x = -15.25 … +15.25) |
 | Ground level | world y = 0 |
 | Floor top (house deck) | world y = 1.8 |
 | Floor plan | [design/denah-rumah-lamin.png](design/denah-rumah-lamin.png): 30 × 22 m (usei 30 × 7, tilong 8 × 10 ×2, dalam amin 14 × 10, atang 5 × 5) |
@@ -158,7 +158,7 @@ All coordinates are in the component's own local space.
 | Component | Local origin | Anchors |
 |---|---|---|
 | tanah | world origin | `anchor_house` (0, 0, 0) |
-| lantai | floor-top centre, front wall line | `anchor_base` (0, -1.8, 0) · pillar tops at y = -0.2: `anchor_tiang_00…70` plain (13 × 5 grid at x = -15 … 15 step 2.5, z = -10, -5, 0, 2.5, 5, plus atang 3 × 2 at x = -2.5, 0, 2.5, z = -12.5, -15) and `anchor_ukir_00…12` carved (front row, z = 6.8) · `anchor_dinding` (0, 0, 0) · `anchor_pagar` (0, 0, 7) · `anchor_interior` (0, 0, 0) · `anchor_tangga_kiri` (-13.75, 0, 7) · `anchor_tangga_kanan` (13.75, 0, 7) |
+| lantai | floor-top centre, front wall line | `anchor_base` (0, -1.8, 0) · pillar tops at y = -0.2: `anchor_tiang_00…70` plain (13 × 5 grid at x = -15 … 15 step 2.5, z = -10, -5, 0, 2.5, 5, plus atang 3 × 2 at x = -2.5, 0, 2.5, z = -12.5, -15) and `anchor_ukir_00…12` carved (front row, z = 6.7, the usei post line) · `anchor_dinding` (0, 0, 0) · `anchor_pagar` (0, 0, 7) · `anchor_interior` (0, 0, 0) · `anchor_tangga_kiri` (-13.75, 0, 7) · `anchor_tangga_kanan` (13.75, 0, 7) |
 | tiang | bottom centre | `anchor_ground` (0, 0, 0) · `anchor_top` (0, 1.6, 0); radius ≤ 0.2 |
 | tiang_ukir | bottom centre | `anchor_ground` (0, 0, 0) · `anchor_top` (0, 1.6, 0); radius ≤ 0.28, faces +Z |
 | dinding_luar | base centre of the front wall (floor top) | `anchor_base` (0, 0, 0) · `anchor_rangka` (0, 3.0, 0) wall top |
@@ -184,7 +184,7 @@ childWorld = parentWorld × parentAnchor × rotY(attach.rotationY) × inverse(ch
 
 | Part | Extent |
 |---|---|
-| Deck slab | x ±15.2, y 1.6 … 1.8, z -10.2 … 7.0; atang deck x ±2.7, z -15.2 … -10.2 |
+| Deck slab | x ±15.25 (corner carved pillars stay under it), y 1.6 … 1.8, z -10.2 … 7.0; atang deck x ±2.7, z -15.2 … -10.2 |
 | Pillars | 84 (71 plain + 13 carved on the front row), from y 0 to 1.6 |
 | Walls (outer) | x ±15.06, y 1.8 … 4.8 (3 m high), z -10.06 … 0.1; atang x ±2.56, z -15.06 … -10.06 |
 | Inner walls | `dinding_dalam` at x = ±7 (z -10 … 0, y 1.8 … 4.8), each with a 0.85 m opening at z = -5 |
