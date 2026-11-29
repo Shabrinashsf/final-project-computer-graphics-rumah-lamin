@@ -27,6 +27,8 @@ Done:
   two front corners (x = ±13.75), one pamen matai window in the middle of the front wall
   (0.8 × 1.2, sill 0.6) and no other windows. Walk mode now starts at the foot of the left stair.
 
+Open structural issues (all areas): see [audit-structure.md](audit-structure.md) (S1–S13).
+
 Next:
 
 1. Kolong structure: main beams on the pillar rows and floor joists under the deck; a darker
