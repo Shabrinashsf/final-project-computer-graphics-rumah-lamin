@@ -20,7 +20,7 @@ const byId = Object.fromEntries(solved.instances.map((i) => [i.id, i]));
 
 const EPS = 1e-4;
 const pos = (m) => new Vector3().setFromMatrixPosition(m);
-const near = (a, b, msg) => assert.ok(Math.abs(a - b) < EPS, `${msg}: ${a} != ${b}`);
+const near = (a, b, msg, tol = EPS) => assert.ok(Math.abs(a - b) < tol, `${msg}: ${a} != ${b}`);
 
 // World bounds of an instance's visible meshes (optionally filtered by mesh-name prefix).
 function bounds(id, prefix = '') {
@@ -192,7 +192,10 @@ test('world: roofs start at their supports; usei roofs are "_ - _"', () => {
     assert.ok(u.min.z >= 0.1 - EPS, `${id} cuts the front wall: ${u.min.z}`);
   }
   const t = bounds('atap_usei_tengah', 'atap_usei_tengah_gable');
-  near(t.min.y, 5.5, 'tengah base, 0.5 m higher');
+  // tengah is 0.5 m higher at the front; its back slope runs on at the same pitch until it lands on
+  // the main roof (rafter lines meet 0.44 m behind the front wall, world y ≈ 5.259)
+  near(t.min.y, 5.0 + (3.0 / 5.1) * 0.44, 'tengah back slope lands on the main roof', 0.01);
+  near(bounds('atap_usei_tengah', 'atap_usei_tengah_gable_sirap').max.z, 7.5, 'tengah front eave like kiri/kanan', 0.15);
   near(t.min.x, -7.8, 'tengah -x'); near(t.max.x, 7.8, 'tengah +x');
   near(bounds('atap_usei_kiri', 'atap_usei_sisi_gable').max.x, -7.5, 'kiri ends where tengah starts');
   near(bounds('atap_usei_kanan', 'atap_usei_sisi_gable').min.x, 7.5, 'kanan starts where tengah ends');
@@ -310,4 +313,16 @@ test('joint: each stair handrail starts in a newel post of the railing and ends 
     assert.ok(w.max.y <= 1.8 + 1.14 + EPS, `${id}: handrail above the newel top (${w.max.y})`);
     assert.ok(w.min.y >= -0.25, `${id}: stair logs dug in deeper than 0.25 m (${w.min.y})`); // log feet are set into the ground
   }
+});
+
+test('joint: roofs meet at the walls instead of crossing in front of them', () => {
+  const main = bounds('atap', 'atap_gable_sirap');
+  near(main.max.z, 0.1, 'main roof front eave on the front wall line', 0.05);
+  near(main.min.z, -10.1, 'main roof back eave on the back wall line', 0.05);
+  for (const id of ['atap_usei_kiri', 'atap_usei_kanan']) near(bounds(id).min.z, 0.1, `${id} starts at the front wall`, 0.01);
+  const atang = bounds('atap_atang', 'atap_atang_gable_sirap');
+  assert.ok(atang.max.z > -10.1, `atang roof must run into the main roof (front end z ${atang.max.z})`);
+  // its front end is buried: at that z the main roof surface is above the atang ridge
+  const mainY = 5.0 + 3.0 * (atang.max.z + 10.1) / 5.1;
+  assert.ok(mainY >= atang.max.y - 0.25, `atang front end sticks out of the main roof (${atang.max.y} vs ${mainY})`);
 });

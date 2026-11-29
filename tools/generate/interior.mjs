@@ -3,11 +3,16 @@
 // Run: npm run gen:interior   (then npm run build:models)
 //
 // The roof team builds on the rangka. Every roof is a gable; its underside must follow the
-// rafter (kasau) tops. In rangka-local coordinates (origin = front wall top centre, world y 5.3):
-//   atap (main)      : anchor_atap (0, 0.2, 0). Eaves z +0.5 / -10.5, ridge along x at z -5, 3.0 up, x ±15.8
-//   atap_atang       : anchor_atap_atang (0, 0.2, -12.5). Eaves x ±3.2, ridge along z at x 0, 2.2 up
-//   atap_usei_kiri   : anchor_atap_usei_kiri (-11.425, 0.2, 0.1). Eaves z 0.1 / 7.4, ridge at z 3.75, 2.0 up
-//   atap_usei_tengah : anchor_atap_usei_tengah (0, 0.7, 0.1). Same shape, 0.5 m higher ("_ - _")
+// rafter (kasau) tops. In rangka-local coordinates (origin = front wall top centre, world (0, 4.8, 0)):
+//   atap (main)      : anchor_atap (0, 0.2, 0). Eaves on the wall lines z +0.1 / -10.1, ridge along x
+//                      at z -5, 3.0 up, x ±15.8
+//   atap_atang       : anchor_atap_atang (0, 0.2, -12.5). Eaves x ±3.2, ridge along z at x 0, 2.2 up.
+//                      Frame from the back wall line (z -10.1) to z -15.5; the roof runs on forward
+//                      into the main roof's back slope (valleys)
+//   atap_usei_kiri   : anchor_atap_usei_kiri (-11.425, 0.2, 0.1). Eaves z 0.1 / 7.4, ridge at z 3.75,
+//                      2.0 up. The back eave is the main front eave: the roofs meet in a valley on the wall
+//   atap_usei_tengah : anchor_atap_usei_tengah (0, 0.7, 0.1). Same shape, 0.5 m higher ("_ - _"); the
+//                      frame ends at the wall, the roof's back slope runs on until it lands on the main roof
 //   atap_usei_kanan  : anchor_atap_usei_kanan (11.425, 0.2, 0.1)
 import path from 'node:path';
 import * as THREE from 'three';
@@ -71,7 +76,8 @@ const K = () => MAT.kayuGelap;
 //   zA > zR > zB    front eave, ridge, back eave;  wA / wB: where the truss rafters start
 //   yBase, rise     roof underside at the eaves / ridge height above that
 //   tieTop          top of the tie beams the trusses stand on
-function gableFrame(out, { x0, x1, trusses, zA, zR, zB, wA, wB, yBase, rise, tieTop }) {
+//   flushX0         purlins and ridge beam start at x0 instead of overhanging it (x0 meets another roof)
+function gableFrame(out, { x0, x1, trusses, zA, zR, zB, wA, wB, yBase, rise, tieTop, flushX0 = false }) {
   const top = yBase + rise;
   const roof = (z) => yBase + rise * (z >= zR ? (zA - z) / (zA - zR) : (z - zB) / (zR - zB));
   const xs = [];
@@ -87,10 +93,10 @@ function gableFrame(out, { x0, x1, trusses, zA, zR, zB, wA, wB, yBase, rise, tie
   for (const zE of [zA, zB]) {
     for (const t of [0.25, 0.5, 0.75]) {
       const z = zE + t * (zR - zE);
-      out.gording.push(boxFromMin('g', K(), x0 - 0.1, roof(z) - 0.2, z - 0.05, x1 + 0.1, roof(z) - 0.08, z + 0.05));
+      out.gording.push(boxFromMin('g', K(), flushX0 ? x0 : x0 - 0.1, roof(z) - 0.2, z - 0.05, x1 + 0.1, roof(z) - 0.08, z + 0.05));
     }
   }
-  out.bubungan.push(boxFromMin('r', K(), x0 - 0.3, top - 0.32, zR - 0.08, x1 + 0.3, top - 0.1, zR + 0.08));
+  out.bubungan.push(boxFromMin('r', K(), flushX0 ? x0 : x0 - 0.3, top - 0.32, zR - 0.08, x1 + 0.3, top - 0.1, zR + 0.08));
   // longitudinal beam linking the king posts, and wind braces between neighbouring trusses
   const yMid = tieTop + 0.35 * (top - tieTop);
   out.kuda.push(boxFromMin('l', K(), trusses[0], yMid - 0.06, zR - 0.04, trusses[trusses.length - 1], yMid + 0.06, zR + 0.04));
@@ -133,16 +139,20 @@ function rangka() {
   main.plate.push(boxFromMin('pl', K(), -15.1, 0, -9.9, -14.9, 0.2, -0.1));
   main.plate.push(boxFromMin('pr', K(), 14.9, 0, -9.9, 15.1, 0.2, -0.1));
   for (const x of range(-15, 15, 2.5)) main.tie.push(boxFromMin('t', K(), x - 0.08, 0, -10.1, x + 0.08, 0.2, 0.1));
-  gableFrame(main, { x0: -15, x1: 15, trusses: range(-15, 15, 2.5), zA: 0.5, zR: -5, zB: -10.5, wA: 0, wB: -10, yBase: 0.2, rise: 3.0, tieTop: 0.2 });
+  // eaves on the outer wall faces (z 0.1 / -10.1): the usei roofs meet the front eave there.
+  // The truss feet stand 0.5 m in from the eaves, on the tie beams (closer in, the principal
+  // rafters would dip below the wall plates).
+  gableFrame(main, { x0: -15, x1: 15, trusses: range(-15, 15, 2.5), zA: 0.1, zR: -5, zB: -10.1, wA: -0.4, wB: -9.6, yBase: 0.2, rise: 3.0, tieTop: 0.2 });
 
   // ---- atang: built along x in a local frame, then turned so its ridge runs along z.
-  // local x = -world z, local z = world x.
+  // local x = -world z, local z = world x. The frame starts at the back wall line (world z
+  // -10.1), where the main back eave is; the atang roof itself runs on into the main roof.
   atang.plate.push(boxFromMin('pal', K(), -2.6, 0, -15.1, -2.4, 0.2, -10.1));
   atang.plate.push(boxFromMin('par', K(), 2.4, 0, -15.1, 2.6, 0.2, -10.1));
   atang.plate.push(boxFromMin('pab', K(), -2.4, 0, -15.1, 2.4, 0.2, -14.9));
   for (const z of [-11.25, -12.5, -13.75, -15]) atang.tie.push(boxFromMin('at', K(), -2.6, 0, z - 0.08, 2.6, 0.2, z + 0.08));
   const a = newOut();
-  gableFrame(a, { x0: 10, x1: 15.5, trusses: [11.25, 12.5, 13.75, 15], zA: 3.2, zR: 0, zB: -3.2, wA: 2.5, wB: -2.5, yBase: 0.2, rise: 2.2, tieTop: 0.2 });
+  gableFrame(a, { x0: 10.1, flushX0: true, x1: 15.5, trusses: [11.25, 12.5, 13.75, 15], zA: 3.2, zR: 0, zB: -3.2, wA: 2.5, wB: -2.5, yBase: 0.2, rise: 2.2, tieTop: 0.2 });
   for (const k of Object.keys(a)) atang[k].push(...rotateY(a[k], 90));
 
   // ---- usei: plate on the usei posts, tie beams back to the front wall, three gable frames

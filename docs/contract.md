@@ -99,14 +99,21 @@ common rafters (kasau) every 0.625 m.
 The usei roof is three gables in a `_ - _` layout: kiri and kanan at the same level as the
 main roof, tengah (over the tilong, x ±7.5) 0.5 m higher on short posts.
 
+Roofs meet at the walls, never in front of them: the main roof's eaves are exactly on the front
+and back wall lines (z 0.1 / -10.1), so the usei kiri/kanan back eaves (z 0.1, same height) meet
+the main front eave in a valley along the wall. The raised tengah's back slope runs on at its own
+pitch until it lands on the main roof (≈0.44 m behind the wall, world y ≈ 5.26). The atang roof
+runs forward into the main back slope (to world z ≈ -6.1, front end buried under the main roof),
+forming two valleys; its eaves meet the main back eave at z -10.1. Valleys get no fascia board.
+
 In rangka-local coordinates (origin = front wall top centre, world (0, 4.8, 0)):
 
 | Roof | Anchor | Underside the roof must follow |
 |---|---|---|
-| atap | `anchor_atap` (0, 0.2, 0) | gable along x, x ±15.8; eaves at z +0.5 and -10.5 (y 0 at the anchor); ridge at z -5, 3.0 m up |
-| atap_atang | `anchor_atap_atang` (0, 0.2, -12.5) | gable along z, z -3.2 … +2.5 around the anchor; eaves at x ±3.2; ridge at x 0, 2.2 m up |
+| atap | `anchor_atap` (0, 0.2, 0) | gable along x, x ±15.8; eaves at z +0.1 and -10.1 (on the wall lines, y 0 at the anchor); ridge at z -5, 3.0 m up |
+| atap_atang | `anchor_atap_atang` (0, 0.2, -12.5) | gable along z, z -3.2 … +6.4 around the anchor (runs into the main back slope); eaves at x ±3.2 from the back end to the back wall line; ridge at x 0, 2.2 m up |
 | atap_usei_kiri / _kanan | `anchor_atap_usei_kiri` / `_kanan` (∓11.425, 0.2, 0.1) | gable along x, x ±3.925 around the anchor (-15.35 … -7.5 / 7.5 … 15.35); back eave at the anchor (z 0), front eave z +7.3; ridge at z +3.65, 2.0 m up |
-| atap_usei_tengah | `anchor_atap_usei_tengah` (0, 0.7, 0.1) | same profile, x ±7.8 |
+| atap_usei_tengah | `anchor_atap_usei_tengah` (0, 0.7, 0.1) | same profile, x ±7.8; back slope extended until it lands on the main roof |
 
 All frame members stay under those surfaces, so a roof that follows them touches the frame
 without cutting it. Roof-vs-frame contact is listed in `allowOverlap` (bounding boxes of sloped
@@ -187,7 +194,7 @@ childWorld = parentWorld × parentAnchor × rotY(attach.rotationY) × inverse(ch
 | Usei (veranda) | z 0 … 7; 13 round posts (Ø 0.24 m) every 2.5 m at z 6.7, y 1.8 … 4.8. Railing (y 1.8 … 2.94, top rail 1.08 above the deck) stands on the post line z 6.7 and runs from post to post (rail ends butt into the posts; `pagar`/`tiang_usei` is an allowed overlap). Each stair bay has an opening between two newel posts at stair x ± 0.73. Side railings on x = ±15 from the front wall face (z 0.1, end post against the wall) to the corner post, with a middle post |
 | Stairs | 1.3 × 2.28 m (floor plan), at the front corners x = ±13.75 (midway between deck pillars), from deck edge z = 7 out to z 9.28, top at y 1.8, foot at y 0. 9 steps (rise 0.18, run 0.253). Visible geometry within x ±0.85 of the stair centre. Handrails (x ± 0.73) start inside the railing's newel posts and end on a foot post on the ground; their posts are lapped onto the log stringers. Log feet are set up to 0.25 m into the ground (allowed overlap) |
 | Statues (placeholder) | 0.7 × 5.3 × 0.7, on the ground beside each stair at x = -15.55, -11.95, 11.95, 15.55, centred on z 8.9 |
-| Roofs (placeholder) | atap x ±15.9, y 5.0 … 8.15, z -10.5 … 0.5; atap_atang x ±3.2, y 5.0 … 7.2, z -15.7 … -10; atap_usei kiri/kanan x -15.35 … -7.5 / 7.5 … 15.35, y 5.0 … 7.1; tengah x ±7.8, y 5.5 … 7.6; usei z 0.1 … 7.4 |
+| Roofs (placeholder) | atap x ±15.9, y 5.0 … 8.15, z -10.13 … 0.1; atap_atang x ±3.2, y 5.0 … 7.2, z -15.8 … -6.1 (front part under the main roof); atap_usei kiri/kanan x -15.35 … -7.5 / 7.5 … 15.35, y 5.0 … 7.1; tengah x ±7.8, y 5.26 … 7.6 (back edge on the main roof); usei z 0.1 … 7.4 |
 
 Doorways are exactly 1.8 m high, so the walking player is 1.7 m tall (eye 1.6 m).
 
