@@ -45,10 +45,10 @@ Parts per area (`src/assembly/manifest.json`):
 | interior | dinding_dalam (inner walls at x = ±7) | `parts/interior/dinding_dalam.glb` | `npm run gen:interior` |
 | interior | tiang_dalam (6 round posts carrying the frame) | `parts/interior/tiang_dalam.glb` | `npm run gen:interior` |
 | interior | rangka (roof frames: main, atang, usei) | `parts/interior/rangka.glb` | `npm run gen:interior` |
-| atap | atap (main roof) | `parts/atap/atap.glb` | whitebox placeholder |
-| atap | atap_atang (rear annex roof) | `parts/atap/atap_atang.glb` | whitebox placeholder |
-| atap | atap_usei_sisi (usei roof kiri / kanan, used twice) | `parts/atap/atap_usei_sisi.glb` | whitebox placeholder |
-| atap | atap_usei_tengah (raised usei roof over the tilong) | `parts/atap/atap_usei_tengah.glb` | whitebox placeholder |
+| atap | atap (main roof) | `parts/atap/atap.glb` | textured placeholder (`npm run gen:placeholder`) |
+| atap | atap_atang (rear annex roof) | `parts/atap/atap_atang.glb` | textured placeholder (`npm run gen:placeholder`) |
+| atap | atap_usei_sisi (usei roof kiri / kanan, used twice) | `parts/atap/atap_usei_sisi.glb` | textured placeholder (`npm run gen:placeholder`) |
+| atap | atap_usei_tengah (raised usei roof over the tilong) | `parts/atap/atap_usei_tengah.glb` | textured placeholder (`npm run gen:placeholder`) |
 | props | tanah (ground) | `parts/props/tanah.glb` | delivered model |
 | props | patung (Blontang statue, ×4: both sides of each stair) | `parts/props/patung.glb` | whitebox placeholder |
 
@@ -80,6 +80,13 @@ and is kept for reference only.
 | `eksterior/motif_pagar.png` | usei railing panels |
 | `eksterior/kayu_gelap.png` | wall cores, outside faces of side/back walls, frames, railing wood, roof frame |
 | `eksterior/kayu_ulin.png` | deck, interior posts |
+| `atap/sirap.png` | roof slopes (wooden shingles, rows parallel to the eave, 1.25 × 0.625 m tile) |
+| `atap/motif_gelap.png` | roof gable ends |
+| `eksterior/motif_pagar.png` (as `Lisplang`) | eave and rake boards of every roof |
+| `atap/ornamen_tengah.png`, `ornamen_ujung.png`, `ornamen_kecil.png` | ridge ornaments: cut-out planes (alphaMode MASK, double-sided); the second end ornament is mirrored in its UVs |
+
+Cut-out textures are RGBA PNGs at most 512 px on the long side, with dark RGB under fully
+transparent pixels (no white fringes). Untouched originals live in `resource/textures-raw/`.
 
 ### Roof frame (for the atap team)
 

@@ -43,8 +43,12 @@ hotspots and per-area model build are in place.
 
 ## Roof & ornaments (Aqil)
 
-Whitebox placeholders for all five roofs (main, atang, three usei roofs) sit on the roof frame.
-The real roofs and ornaments are still to come.
+All five roofs (main, atang, three usei roofs) sit on the roof frame and now use Aqil's
+textures: wooden shingles on the slopes, motif on the gable ends, lisplang boards along the
+eaves and rakes, and cut-out ornaments on the ridges (centre and both ends of the main roof,
+small ones on the usei roofs, one on the atang). They are still generated placeholders
+(`tools/generate/placeholders.mjs`). Open for Aqil: `ornamen_kecil` has straight cut edges in
+the source art (redraw to fix); final roof geometry.
 
 ## Statues, props & environment (Najib)
 
