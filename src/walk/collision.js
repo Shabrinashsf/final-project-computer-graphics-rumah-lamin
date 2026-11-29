@@ -15,7 +15,7 @@ export const PLAYER = {
   jump: 6.5,
   voidY: -10,
 };
-export const SPAWN = { x: 0, y: 0, z: 13 };
+export const SPAWN = { x: -13.75, y: 0, z: 12 }; // in front of the left stair (front corner), facing -Z
 
 export function createPlayerState(spawn = SPAWN) {
   return { position: new Vector3(spawn.x, spawn.y, spawn.z), velocity: new Vector3(), onGround: false };

@@ -16,6 +16,7 @@ a real model made in Blender) as long as it follows this contract.
 | Long axis | X (house spans x = -15.2 … +15.2) |
 | Ground level | world y = 0 |
 | Floor top (house deck) | world y = 1.8 |
+| Floor plan | [design/denah-rumah-lamin.png](design/denah-rumah-lamin.png): 30 × 22 m (usei 30 × 7, tilong 8 × 10 ×2, dalam amin 14 × 10, atang 5 × 5) |
 
 Blender users: export glTF with "+Y Up" enabled (the default).
 
@@ -83,7 +84,7 @@ and is kept for reference only.
 ### Roof frame (for the atap team)
 
 The roofs rest on `rangka` (interior area). It sits on the wall tops and on the round posts
-(`tiang_dalam` inside, `tiang_usei` along the front of the usei), all at world y 5.3. Each frame
+(`tiang_dalam` inside, `tiang_usei` along the front of the usei), all at world y 4.8. Each frame
 has wall plates, tie beams, trusses every 2.5 m (principal rafters, king post, struts, double
 collar ties), a longitudinal beam with wind braces, three purlins per slope, a ridge beam and
 common rafters (kasau) every 0.625 m.
@@ -91,7 +92,7 @@ common rafters (kasau) every 0.625 m.
 The usei roof is three gables in a `_ - _` layout: kiri and kanan at the same level as the
 main roof, tengah (over the tilong, x ±7.5) 0.5 m higher on short posts.
 
-In rangka-local coordinates (origin = front wall top centre, world (0, 5.3, 0)):
+In rangka-local coordinates (origin = front wall top centre, world (0, 4.8, 0)):
 
 | Roof | Anchor | Underside the roof must follow |
 |---|---|---|
@@ -112,7 +113,7 @@ pieces always intersect).
 {
   "area": "eksterior",
   "hotspots": [
-    { "id": "tangga-kiri", "title": "Tangga kiri", "description": "…", "position": [-6.25, 1.2, 9.2] }
+    { "id": "tangga-kiri", "title": "Tangga kiri", "description": "…", "position": [-13.75, 1.2, 8.2] }
   ]
 }
 ```
@@ -143,13 +144,13 @@ All coordinates are in the component's own local space.
 | Component | Local origin | Anchors |
 |---|---|---|
 | tanah | world origin | `anchor_house` (0, 0, 0) |
-| lantai | floor-top centre, front wall line | `anchor_base` (0, -1.8, 0) · pillar tops at y = -0.2: `anchor_tiang_00…70` plain (13 × 5 grid at x = -15 … 15 step 2.5, z = -10, -5, 0, 2.5, 5, plus atang 3 × 2 at x = -2.5, 0, 2.5, z = -12.5, -15) and `anchor_ukir_00…12` carved (front row, z = 6.8) · `anchor_dinding` (0, 0, 0) · `anchor_pagar` (0, 0, 7) · `anchor_interior` (0, 0, 0) · `anchor_tangga_kiri` (-6.25, 0, 7) · `anchor_tangga_kanan` (6.25, 0, 7) |
+| lantai | floor-top centre, front wall line | `anchor_base` (0, -1.8, 0) · pillar tops at y = -0.2: `anchor_tiang_00…70` plain (13 × 5 grid at x = -15 … 15 step 2.5, z = -10, -5, 0, 2.5, 5, plus atang 3 × 2 at x = -2.5, 0, 2.5, z = -12.5, -15) and `anchor_ukir_00…12` carved (front row, z = 6.8) · `anchor_dinding` (0, 0, 0) · `anchor_pagar` (0, 0, 7) · `anchor_interior` (0, 0, 0) · `anchor_tangga_kiri` (-13.75, 0, 7) · `anchor_tangga_kanan` (13.75, 0, 7) |
 | tiang | bottom centre | `anchor_ground` (0, 0, 0) · `anchor_top` (0, 1.6, 0); radius ≤ 0.2 |
 | tiang_ukir | bottom centre | `anchor_ground` (0, 0, 0) · `anchor_top` (0, 1.6, 0); radius ≤ 0.28, faces +Z |
-| dinding_luar | base centre of the front wall (floor top) | `anchor_base` (0, 0, 0) · `anchor_rangka` (0, 3.5, 0) wall top |
+| dinding_luar | base centre of the front wall (floor top) | `anchor_base` (0, 0, 0) · `anchor_rangka` (0, 3.0, 0) wall top |
 | pagar | front-edge base centre | `anchor_base` (0, 0, 0) |
 | tiang_usei | same as pagar | `anchor_base` (0, 0, 0) |
-| tangga | top landing, front edge of deck | `anchor_top` (0, 0, 0) · `anchor_ground` (0, -1.8, 3.17) foot of stair · `anchor_patung_kiri` / `anchor_patung_kanan` (∓1.8, -1.8, 2.57) |
+| tangga | top landing, front edge of deck | `anchor_top` (0, 0, 0) · `anchor_ground` (0, -1.8, 2.28) foot of stair · `anchor_patung_kiri` / `anchor_patung_kanan` (∓1.8, -1.8, 1.9) |
 | rangka | front wall-top centre | `anchor_base` (0, 0, 0) · `anchor_atap` (0, 0.2, 0) · `anchor_atap_atang` (0, 0.2, -12.5) · `anchor_atap_usei_kiri` (-11.425, 0.2, 0.1) · `anchor_atap_usei_tengah` (0, 0.7, 0.1) · `anchor_atap_usei_kanan` (11.425, 0.2, 0.1) |
 | atap | main roof eave line centre | `anchor_base` (0, 0, 0) |
 | atap_atang | atang roof centre | `anchor_base` (0, 0, 0) |
@@ -171,15 +172,15 @@ childWorld = parentWorld × parentAnchor × rotY(attach.rotationY) × inverse(ch
 |---|---|
 | Deck slab | x ±15.2, y 1.6 … 1.8, z -10.2 … 7.0; atang deck x ±2.7, z -15.2 … -10.2 |
 | Pillars | 84 (71 plain + 13 carved on the front row), from y 0 to 1.6 |
-| Walls (outer) | x ±15.06 (window frames to ±15.1), y 1.8 … 5.3 (3.5 m high), z -10.06 … 0.1; atang x ±2.56, z -15.06 … -10.06 |
-| Inner walls | `dinding_dalam` at x = ±7 (z -10 … 0, y 1.8 … 5.3), each with a 0.85 m opening at z = -5 |
-| Openings | doors at x = ±6.25 in the front wall (0.85 × 1.8); windows 0.8 × 1.2 (y 2.7 … 3.9) in the right wall at z = -2.5, -7.5 and the back wall at x = ±4.75, ±11; doorway x = 0 into the atang |
-| Interior posts | 6 round, Ø 0.26 m, at z = -5, x = ±2.5, ±10, ±12.5, y 1.8 … 5.3, with carved brackets |
-| Roof frame | wall plates y 5.3 … 5.5; trusses every 2.5 m; kasau every 0.625 m; main ridge at z -5, atang ridge along z, usei ridges at z 3.85; usei tengah frame raised 0.5 m |
-| Usei (veranda) | z 0 … 7, railing (y 1.8 … 2.94) along z ≈ 6.9 with 1.75 m gaps at x = ±6.25; side rails at x = ±15.1; 13 round posts (Ø 0.24 m) every 2.5 m at z 6.7, y 1.8 … 5.3 |
-| Stairs | 1.4 wide, at x = ±6.25 (midway between deck pillars, in front of the doors), from deck edge z = 7 out to z ≈ 10.2, top at y 1.8, foot at y 0. 9 steps (rise 0.18, run 0.28). Visible geometry within x ±0.9 of the stair centre. Log stringers and handrail posts may rest against the deck edge and sink into the ground (allowed overlap) |
-| Statues (placeholder) | 0.7 × 5.3 × 0.7, on the ground beside each stair at x = -8.05, -4.45, 4.45, 8.05, centred on z 9.57 |
-| Roofs (placeholder) | atap x ±15.9, y 5.5 … 8.65, z -10.5 … 0.5; atap_atang x ±3.2, y 5.5 … 7.7, z -15.7 … -10; atap_usei kiri/kanan x -15.35 … -7.5 / 7.5 … 15.35, y 5.5 … 7.6; tengah x ±7.8, y 6.0 … 8.1; usei z 0.1 … 7.4 |
+| Walls (outer) | x ±15.06, y 1.8 … 4.8 (3 m high), z -10.06 … 0.1; atang x ±2.56, z -15.06 … -10.06 |
+| Inner walls | `dinding_dalam` at x = ±7 (z -10 … 0, y 1.8 … 4.8), each with a 0.85 m opening at z = -5 |
+| Openings | doors at x = ±6.25 in the front wall (0.85 × 1.8); one pamen matai window 0.8 × 1.2 (sill 0.6, y 2.4 … 3.6) in the middle of the front wall; doorway x = 0 into the atang. No other windows (floor plan) |
+| Interior posts | 6 round, Ø 0.26 m, at z = -5, x = ±2.5, ±10, ±12.5, y 1.8 … 4.8, with carved brackets |
+| Roof frame | wall plates y 4.8 … 5.0; trusses every 2.5 m; kasau every 0.625 m; main ridge at z -5, atang ridge along z, usei ridges at z 3.85; usei tengah frame raised 0.5 m |
+| Usei (veranda) | z 0 … 7, railing (y 1.8 … 2.94) along z ≈ 6.9 with 1.75 m gaps at x = ±13.75; side rails at x = ±15.1; 13 round posts (Ø 0.24 m) every 2.5 m at z 6.7, y 1.8 … 4.8 |
+| Stairs | 1.3 × 2.28 m (floor plan), at the front corners x = ±13.75 (midway between deck pillars), from deck edge z = 7 out to z 9.28, top at y 1.8, foot at y 0. 9 steps (rise 0.18, run 0.253). Visible geometry within x ±0.85 of the stair centre. Log stringers and handrail posts may rest against the deck edge and sink into the ground (allowed overlap) |
+| Statues (placeholder) | 0.7 × 5.3 × 0.7, on the ground beside each stair at x = -15.55, -11.95, 11.95, 15.55, centred on z 8.9 |
+| Roofs (placeholder) | atap x ±15.9, y 5.0 … 8.15, z -10.5 … 0.5; atap_atang x ±3.2, y 5.0 … 7.2, z -15.7 … -10; atap_usei kiri/kanan x -15.35 … -7.5 / 7.5 … 15.35, y 5.0 … 7.1; tengah x ±7.8, y 5.5 … 7.6; usei z 0.1 … 7.4 |
 
 Doorways are exactly 1.8 m high, so the walking player is 1.7 m tall (eye 1.6 m).
 

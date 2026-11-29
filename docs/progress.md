@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-25. Status per area; see [contract.md](contract.md) for the rules every
+Last updated: 2026-11-29. Status per area; see [contract.md](contract.md) for the rules every
 part follows.
 
 ## Overall
@@ -20,8 +20,12 @@ Done:
 - **Carved figure pillars** (`tiang_ukir`, reference image 6) on the front row: 13 guardian
   figures (pedestal, legs, torso with hands on the belly, a large head with a carved face,
   long earlobes, headdress, capital). The other 71 pillars stay plain.
-- **Log stairs** (`tangga`, reference image 13) at x = ±6.25: two round log stringers,
-  thick treads seated on them, round-pole handrails. Walking colliders are unchanged.
+- **Log stairs** (`tangga`, reference image 13): two round log stringers, thick treads seated
+  on them, round-pole handrails.
+- **Floor plan applied** ([design/denah-rumah-lamin.png](design/denah-rumah-lamin.png)): walls
+  3 m high (was 3.5; the roof frame and roofs moved down with them), stairs 1.3 × 2.28 m at the
+  two front corners (x = ±13.75), one pamen matai window in the middle of the front wall
+  (0.8 × 1.2, sill 0.6) and no other windows. Walk mode now starts at the foot of the left stair.
 
 Next:
 

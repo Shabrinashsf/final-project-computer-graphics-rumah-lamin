@@ -15,10 +15,13 @@ import { tangga } from './eksterior-tangga.mjs';
 const OUT = path.resolve(import.meta.dirname, '../../parts/eksterior');
 const f2 = (n) => String(n).padStart(2, '0');
 
-export const STAIR_X = 6.25;       // stairs and doors at x = ±6.25, midway between deck pillars
-const H = 3.5;                     // wall height above the deck
+// Floor plan (docs/design/denah-rumah-lamin.png): stairs at the two front corners, doors into the
+// dalam amin at x = ±6.25, one pamen matai window in the middle of the front wall.
+export const STAIR_X = 13.75;      // stairs at the front corners, midway between deck pillars
+export const DOOR_X = 6.25;        // front doors, at the edges of the dalam amin
+const H = 3.0;                     // wall height above the deck
 const DOOR = { w: 0.85, h: 1.8 };
-const WIN = { w: 0.8, y0: 0.9, y1: 2.1 };
+const PAMEN = { w: 0.8, y0: 0.6, y1: 1.8 }; // pamen matai: 0.8 × 1.2 window, sill 0.6
 const TILE_USEI = { u: 3.375, v: 2.25 };  // motif_usei.jpg is 3:2
 const TILE_DALAM = { u: 1.7, v: 2.25 };   // motif_dalam.jpg is ~3:4
 
@@ -52,26 +55,26 @@ function lantai() {
   return group('lantai', kids);
 }
 
-// ---------------- dinding_luar: outer walls with doors (front) and windows (right, back) ----------------
+// ---------------- dinding_luar: outer walls, two doors + pamen matai (front), doorway to the atang ----------------
 function dindingLuar() {
   const parts = [];
   const add = (w) => parts.push(...w.meshes, ...w.colliders);
   const door = (a) => ({ a0: a - DOOR.w / 2, a1: a + DOOR.w / 2, y0: 0, y1: DOOR.h });
-  const win = (a) => ({ a0: a - WIN.w / 2, a1: a + WIN.w / 2, y0: WIN.y0, y1: WIN.y1 });
+  const win = (a) => ({ a0: a - PAMEN.w / 2, a1: a + PAMEN.w / 2, y0: PAMEN.y0, y1: PAMEN.y1 });
   const dalam = { mat: MAT.motifDalam, tile: TILE_DALAM };
 
   // Front wall: faces the usei (veranda) → motif_usei outside, motif_dalam inside.
   add(wall('dinding_depan', {
     axis: 'z', c: 0, t: 0.12, a0: -15, a1: 15, H,
-    openings: [door(-STAIR_X), door(STAIR_X)],
+    openings: [door(-DOOR_X), win(0), door(DOOR_X)],
     faces: [{ side: 1, mat: MAT.motifUsei, tile: TILE_USEI }, { side: -1, ...dalam }],
     frameSide: 1,
   }));
-  // Back wall: windows into the side rooms and the middle room, doorway to the atang.
+  // Back wall: doorway to the atang.
   // The middle part (x ±2.5) faces into the atang, so it is motif_dalam on both sides.
   add(wall('dinding_belakang', {
     axis: 'z', c: -10, t: 0.12, a0: -15, a1: 15, H,
-    openings: [win(-11), win(-4.75), door(0), win(4.75), win(11)],
+    openings: [door(0)],
     splits: [-2.5, 2.5],
     faces: [
       { side: -1, mat: (a) => (Math.abs(a) < 2.5 ? MAT.motifDalam : null), tile: TILE_DALAM },
@@ -79,16 +82,14 @@ function dindingLuar() {
     ],
     frameSide: -1,
   }));
-  // Side walls (between the front and back walls). Only the right wall has windows.
+  // Side walls (between the front and back walls).
   add(wall('dinding_kiri', {
     axis: 'x', c: -15, t: 0.12, a0: -9.94, a1: -0.06, H,
     faces: [{ side: 1, ...dalam }],
   }));
   add(wall('dinding_kanan', {
     axis: 'x', c: 15, t: 0.12, a0: -9.94, a1: -0.06, H,
-    openings: [win(-7.5), win(-2.5)],
     faces: [{ side: -1, ...dalam }],
-    frameSide: 1,
   }));
   // Atang (rear annex) walls.
   add(wall('dinding_atang_belakang', {
@@ -151,7 +152,7 @@ function pagar() {
 
 // ---------------- tiang_usei: round posts that carry the usei roof frame ----------------
 // Same origin as pagar (deck front edge). One row just behind the railing, every 2.5 m
-// (x = 5 / 7.5 flank the stair openings), from the deck up to the wall-top level (3.5 m).
+// (x = ±15 / ±12.5 flank the stair openings), from the deck up to the wall-top level (3.0 m).
 export const USEI_POST = { z: -0.3, r: 0.12 };
 function tiangUsei() {
   const parts = [];

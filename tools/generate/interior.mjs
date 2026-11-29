@@ -16,7 +16,7 @@ import { wall } from '../lib/walls.mjs';
 import { writeGLB } from '../lib/glb-writer.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../../parts/interior');
-const H = 3.5;                          // wall height = floor to frame
+const H = 3.0;                          // wall height = floor to frame (floor plan: dinding 3 m)
 const TILE_DALAM = { u: 1.7, v: 2.25 };
 
 function emit(name, root) {

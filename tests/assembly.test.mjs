@@ -38,11 +38,11 @@ const REQUIRED = {
   tanah: { anchor_house: [0, 0, 0] },
   lantai: {
     anchor_base: [0, -1.8, 0], anchor_dinding: [0, 0, 0], anchor_pagar: [0, 0, 7], anchor_interior: [0, 0, 0],
-    anchor_tangga_kiri: [-6.25, 0, 7], anchor_tangga_kanan: [6.25, 0, 7],
+    anchor_tangga_kiri: [-13.75, 0, 7], anchor_tangga_kanan: [13.75, 0, 7],
   },
   tiang: { anchor_ground: [0, 0, 0], anchor_top: [0, 1.6, 0] },
   tiang_ukir: { anchor_ground: [0, 0, 0], anchor_top: [0, 1.6, 0] },
-  dinding_luar: { anchor_base: [0, 0, 0], anchor_rangka: [0, 3.5, 0] },
+  dinding_luar: { anchor_base: [0, 0, 0], anchor_rangka: [0, 3.0, 0] },
   dinding_dalam: { anchor_base: [0, 0, 0] },
   tiang_dalam: { anchor_base: [0, 0, 0] },
   rangka: {
@@ -52,8 +52,8 @@ const REQUIRED = {
   pagar: { anchor_base: [0, 0, 0] },
   tiang_usei: { anchor_base: [0, 0, 0] },
   tangga: {
-    anchor_top: [0, 0, 0], anchor_ground: [0, -1.8, 3.17],
-    anchor_patung_kiri: [-1.8, -1.8, 2.57], anchor_patung_kanan: [1.8, -1.8, 2.57],
+    anchor_top: [0, 0, 0], anchor_ground: [0, -1.8, 2.28],
+    anchor_patung_kiri: [-1.8, -1.8, 1.9], anchor_patung_kanan: [1.8, -1.8, 1.9],
   },
   atap: { anchor_base: [0, 0, 0] },
   atap_atang: { anchor_base: [0, 0, 0] },
@@ -134,16 +134,16 @@ test('world: every pillar spans ground (0) to deck bottom (1.6)', () => {
   }
 });
 
-test('world: walls sit on the deck, top at 5.3, inside x ±15.1 / z -15.06..0.1 (frames included)', () => {
+test('world: walls sit on the deck, top at 4.8 (3 m walls), inside x ±15.1 / z -15.06..0.1 (frames included)', () => {
   const b = bounds('dinding_luar', 'dinding_');
-  near(b.min.y, 1.8, 'wall base'); near(b.max.y, 5.3, 'wall top');
+  near(b.min.y, 1.8, 'wall base'); near(b.max.y, 4.8, 'wall top');
   assert.ok(b.min.x >= -15.1 - EPS && b.max.x <= 15.1 + EPS, `wall x ${b.min.x}..${b.max.x}`);
   assert.ok(b.min.z >= -15.06 - EPS && b.max.z <= 0.1 + EPS, `wall z ${b.min.z}..${b.max.z}`);
 });
 
 test('world: inner walls (dinding_dalam) stand at x = ±7, inside the outer walls', () => {
   const b = bounds('dinding_dalam');
-  near(b.min.y, 1.8, 'inner wall base'); near(b.max.y, 5.3, 'inner wall top');
+  near(b.min.y, 1.8, 'inner wall base'); near(b.max.y, 4.8, 'inner wall top');
   assert.ok(Math.abs(b.min.x + 7.05) < 0.01 && Math.abs(b.max.x - 7.05) < 0.01, `inner walls x ${b.min.x}..${b.max.x}`); // + motif panels 4 mm off the core
   assert.ok(b.min.z >= -9.94 - EPS && b.max.z <= -0.06 + EPS, `inner wall z ${b.min.z}..${b.max.z}`);
 });
@@ -154,7 +154,7 @@ test('world: usei railing stays low on the deck edge; round usei posts reach the
   assert.ok(b.max.y <= 1.8 + 1.15, `railing too high: ${b.max.y}`);
   assert.ok(b.max.z <= 7.0 + EPS, `pagar front ${b.max.z}`);
   const t = bounds('tiang_usei');
-  near(t.min.y, 1.8, 'usei posts on the deck'); near(t.max.y, 5.3, 'usei posts reach the frame');
+  near(t.min.y, 1.8, 'usei posts on the deck'); near(t.max.y, 4.8, 'usei posts reach the frame');
   assert.ok(t.max.z <= 7.0 + EPS && t.min.z >= 6.5, `usei posts z ${t.min.z}..${t.max.z}`);
 });
 
@@ -166,28 +166,33 @@ test('world: each stair runs from deck top (1.8) at z 7 down to the ground', () 
     assert.ok(treads.min.z >= 7.0 - EPS, `${id} treads intrude into deck: ${treads.min.z}`);
     near(pos(byId[id].matrix).y, 1.8, `${id} top anchor`);
   }
-  near(pos(byId.tangga_kiri.matrix).x, -6.25, 'left stair x');
-  near(pos(byId.tangga_kanan.matrix).x, 6.25, 'right stair x');
+  near(pos(byId.tangga_kiri.matrix).x, -13.75, 'left stair x (front corner)');
+  near(pos(byId.tangga_kanan.matrix).x, 13.75, 'right stair x (front corner)');
+  for (const id of ['tangga_kiri', 'tangga_kanan']) {
+    const b = bounds(id, 'tangga_treads');
+    near(b.max.x - b.min.x, 1.3, `${id} width`);
+    near(b.max.z - 7, 2.28, `${id} length`);
+  }
 });
 
 test('world: roof frame sits on the wall tops and the interior posts carry it', () => {
   const r = bounds('rangka');
-  near(r.min.y, 5.3, 'frame base');
-  assert.ok(r.max.y <= 8.5 + EPS, `frame above main roof apex: ${r.max.y}`);
+  near(r.min.y, 4.8, 'frame base');
+  assert.ok(r.max.y <= 8.0 + EPS, `frame above main roof apex: ${r.max.y}`);
   const t = bounds('tiang_dalam', 'tiang_dalam_');
-  near(t.min.y, 1.8, 'posts on the floor'); near(t.max.y, 5.3, 'posts reach the tie beams');
+  near(t.min.y, 1.8, 'posts on the floor'); near(t.max.y, 4.8, 'posts reach the tie beams');
 });
 
 test('world: roofs start at their supports; usei roofs are "_ - _"', () => {
-  near(bounds('atap').min.y, 5.5, 'main roof base');
-  near(bounds('atap_atang').min.y, 5.5, 'atang roof base');
+  near(bounds('atap').min.y, 5.0, 'main roof base');
+  near(bounds('atap_atang').min.y, 5.0, 'atang roof base');
   for (const id of ['atap_usei_kiri', 'atap_usei_kanan']) {
     const u = bounds(id);
-    near(u.min.y, 5.5, `${id} base, same level as the main roof`);
+    near(u.min.y, 5.0, `${id} base, same level as the main roof`);
     assert.ok(u.min.z >= 0.1 - EPS, `${id} cuts the front wall: ${u.min.z}`);
   }
   const t = bounds('atap_usei_tengah', 'atap_usei_tengah_gable');
-  near(t.min.y, 6.0, 'tengah base, 0.5 m higher');
+  near(t.min.y, 5.5, 'tengah base, 0.5 m higher');
   near(t.min.x, -7.8, 'tengah -x'); near(t.max.x, 7.8, 'tengah +x');
   near(bounds('atap_usei_kiri', 'atap_usei_sisi_gable').max.x, -7.5, 'kiri ends where tengah starts');
   near(bounds('atap_usei_kanan', 'atap_usei_sisi_gable').min.x, 7.5, 'kanan starts where tengah ends');
@@ -213,15 +218,15 @@ function walk(start, input, seconds) {
 }
 
 test('walk: each staircase climbs from the ground onto the deck', () => {
-  for (const x of [-6.25, 6.25]) {
+  for (const x of [-13.75, 13.75]) {
     const { s } = walk({ x, y: 0, z: 12 }, { forward: 1 }, 3.2);
     near(s.position.y, 1.8, `stair x=${x} height`);
     assert.ok(s.position.z < 7.0, `stair x=${x} reached deck (z=${s.position.z})`);
   }
 });
 
-test('walk: from the ground up the left stair, through the door into the tilong, to the back wall', () => {
-  const { s } = walk({ x: -6.25, y: 0, z: 12 }, { forward: 1 }, 10);
+test('walk: from the usei through the left door into the dalam amin, to the back wall', () => {
+  const { s } = walk({ x: -6.25, y: 1.8, z: 5 }, { forward: 1 }, 6);
   near(s.position.y, 1.8, 'floor height');
   near(s.position.z, -9.94 + 0.3, 'stopped at back wall inner face + radius');
 });
@@ -232,7 +237,7 @@ test('walk: back opening (x 0) leads into the atang annex', () => {
   near(s.position.z, -14.94 + 0.3, 'stopped at atang back wall');
 });
 
-test('walk: front wall blocks at the old centre window (x 0)', () => {
+test('walk: front wall blocks at the pamen matai window (x 0, sill 0.6 m)', () => {
   const { s } = walk({ x: 0, y: 1.8, z: 4 }, { forward: 1 }, 2);
   near(s.position.z, 0.06 + 0.3, 'stopped at front wall');
 });
@@ -249,12 +254,12 @@ test('walk: veranda railing stops the player walking off the deck', () => {
 });
 
 test('world: statue placeholders stand on the ground beside both stairs', () => {
-  for (const [stair, x] of [['tangga_kiri', -6.25], ['tangga_kanan', 6.25]]) {
+  for (const [stair, x] of [['tangga_kiri', -13.75], ['tangga_kanan', 13.75]]) {
     for (const [side, dx] of [['kiri', -1.8], ['kanan', 1.8]]) {
       const b = bounds(`patung_${stair}_${side}`);
       near(b.min.y, 0, `${stair} ${side} base`);
       near((b.min.x + b.max.x) / 2, x + dx, `${stair} ${side} x`);
-      near((b.min.z + b.max.z) / 2, 7 + 2.57, `${stair} ${side} z`);
+      near((b.min.z + b.max.z) / 2, 7 + 1.9, `${stair} ${side} z`);
     }
   }
 });
