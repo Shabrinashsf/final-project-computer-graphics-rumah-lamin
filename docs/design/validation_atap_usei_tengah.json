@@ -1,0 +1,102 @@
+[
+  {
+    "name": "atap_usei_tengah_sirap_warna_1",
+    "vertices": 36300,
+    "faces": 21340,
+    "welded_vertices": 10890,
+    "watertight": true,
+    "winding_consistent": true,
+    "bounds": [
+      [
+        -6.69125,
+        0.0,
+        0.09222
+      ],
+      [
+        7.45625,
+        2.22539,
+        7.40778
+      ]
+    ]
+  },
+  {
+    "name": "atap_usei_tengah_sirap_warna_2",
+    "vertices": 37140,
+    "faces": 21820,
+    "welded_vertices": 11142,
+    "watertight": true,
+    "winding_consistent": true,
+    "bounds": [
+      [
+        -7.8,
+        0.0,
+        0.09222
+      ],
+      [
+        7.8,
+        2.22539,
+        7.40778
+      ]
+    ]
+  },
+  {
+    "name": "atap_usei_tengah_sirap_warna_3",
+    "vertices": 37840,
+    "faces": 22220,
+    "welded_vertices": 11352,
+    "watertight": true,
+    "winding_consistent": true,
+    "bounds": [
+      [
+        -7.8,
+        0.0,
+        0.09222
+      ],
+      [
+        7.8,
+        2.22539,
+        7.40778
+      ]
+    ]
+  },
+  {
+    "name": "atap_usei_tengah_sirap_warna_4",
+    "vertices": 37000,
+    "faces": 21740,
+    "welded_vertices": 11100,
+    "watertight": true,
+    "winding_consistent": true,
+    "bounds": [
+      [
+        -7.8,
+        0.0,
+        0.09222
+      ],
+      [
+        7.8,
+        2.22539,
+        7.40778
+      ]
+    ]
+  },
+  {
+    "name": "atap_usei_tengah_balok_tepi_dan_bubungan",
+    "vertices": 213940,
+    "faces": 121532,
+    "welded_vertices": 62364,
+    "watertight": false,
+    "winding_consistent": true,
+    "bounds": [
+      [
+        -7.85,
+        -0.01754,
+        0.04
+      ],
+      [
+        7.85,
+        2.34,
+        7.46
+      ]
+    ]
+  }
+]

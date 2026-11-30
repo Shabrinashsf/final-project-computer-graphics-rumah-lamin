@@ -1,0 +1,4 @@
+# Optional dependencies for generating the 3x3 non-intersecting shingle prototype
+Pillow>=10.0
+Shapely>=2.1
+trimesh>=4.4

@@ -1,0 +1,274 @@
+{
+  "atap.glb": {
+    "bytes": 45225784,
+    "mesh_groups": 5,
+    "mesh_checks": [
+      {
+        "mesh": "atap_sirap_warna_1",
+        "vertices": 114440,
+        "faces": 67272,
+        "welded_vertices": 34332,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 348,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_sirap_warna_2",
+        "vertices": 114720,
+        "faces": 67436,
+        "welded_vertices": 34416,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 349,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_sirap_warna_3",
+        "vertices": 117576,
+        "faces": 69068,
+        "welded_vertices": 35266,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 366,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_sirap_warna_4",
+        "vertices": 117296,
+        "faces": 68904,
+        "welded_vertices": 35182,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 365,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_balok_tepi_dan_bubungan",
+        "vertices": 677164,
+        "faces": 384476,
+        "welded_vertices": 196540,
+        "mesh_watertight_after_weld": false,
+        "mesh_winding_consistent": true,
+        "connected_shells": 5317,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      }
+    ]
+  },
+  "atap_atang.glb": {
+    "bytes": 5976880,
+    "mesh_groups": 5,
+    "mesh_checks": [
+      {
+        "mesh": "atap_atang_sirap_warna_1",
+        "vertices": 13638,
+        "faces": 7998,
+        "welded_vertices": 4087,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 44,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_atang_sirap_warna_2",
+        "vertices": 13770,
+        "faces": 8086,
+        "welded_vertices": 4131,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 44,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_atang_sirap_warna_3",
+        "vertices": 13620,
+        "faces": 7996,
+        "welded_vertices": 4086,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 44,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_atang_sirap_warna_4",
+        "vertices": 13488,
+        "faces": 7908,
+        "welded_vertices": 4042,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 44,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_atang_balok_tepi_dan_bubungan",
+        "vertices": 77992,
+        "faces": 44268,
+        "welded_vertices": 22702,
+        "mesh_watertight_after_weld": false,
+        "mesh_winding_consistent": true,
+        "connected_shells": 605,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      }
+    ]
+  },
+  "atap_usei_sisi.glb": {
+    "bytes": 7935444,
+    "mesh_groups": 5,
+    "mesh_checks": [
+      {
+        "mesh": "atap_usei_sisi_sirap_warna_1",
+        "vertices": 18480,
+        "faces": 10848,
+        "welded_vertices": 5544,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 60,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_usei_sisi_sirap_warna_2",
+        "vertices": 17490,
+        "faces": 10274,
+        "welded_vertices": 5247,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 55,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_usei_sisi_sirap_warna_3",
+        "vertices": 18920,
+        "faces": 11108,
+        "welded_vertices": 5676,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 61,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_usei_sisi_sirap_warna_4",
+        "vertices": 19910,
+        "faces": 11682,
+        "welded_vertices": 5973,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 66,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_usei_sisi_balok_tepi_dan_bubungan",
+        "vertices": 108044,
+        "faces": 61316,
+        "welded_vertices": 31472,
+        "mesh_watertight_after_weld": false,
+        "mesh_winding_consistent": true,
+        "connected_shells": 845,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      }
+    ]
+  },
+  "atap_usei_tengah.glb": {
+    "bytes": 14916588,
+    "mesh_groups": 5,
+    "mesh_checks": [
+      {
+        "mesh": "atap_usei_tengah_sirap_warna_1",
+        "vertices": 36300,
+        "faces": 21340,
+        "welded_vertices": 10890,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 110,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_usei_tengah_sirap_warna_2",
+        "vertices": 37140,
+        "faces": 21820,
+        "welded_vertices": 11142,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 116,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_usei_tengah_sirap_warna_3",
+        "vertices": 37840,
+        "faces": 22220,
+        "welded_vertices": 11352,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 121,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_usei_tengah_sirap_warna_4",
+        "vertices": 37000,
+        "faces": 21740,
+        "welded_vertices": 11100,
+        "mesh_watertight_after_weld": true,
+        "mesh_winding_consistent": true,
+        "connected_shells": 115,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      },
+      {
+        "mesh": "atap_usei_tengah_balok_tepi_dan_bubungan",
+        "vertices": 213940,
+        "faces": 121532,
+        "welded_vertices": 62364,
+        "mesh_watertight_after_weld": false,
+        "mesh_winding_consistent": true,
+        "connected_shells": 1645,
+        "all_shells_watertight": true,
+        "all_shells_winding_consistent": true,
+        "validation_pass": true
+      }
+    ]
+  },
+  "_runtime": {
+    "bytes": 74054668,
+    "instances": 5,
+    "meshes": 20,
+    "materials": 20,
+    "images": 16,
+    "assembly_matrices_identical": true
+  }
+}
