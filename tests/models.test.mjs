@@ -56,7 +56,7 @@ test('models: all areas together pass the assembly check', () => {
       instances.push({ id: i.id, component: i.id, matrix: i.matrix });
     }
   }
-  assert.equal(instances.length, 124);
+  assert.equal(instances.length, 151);
   const r = checkAssembly({ instances, parts, manifest });
   assert.deepEqual(r.groundErrors, []);
   assert.deepEqual(r.overlaps, []);

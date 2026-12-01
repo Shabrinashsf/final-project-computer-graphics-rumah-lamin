@@ -39,7 +39,7 @@ Parts per area (`src/assembly/manifest.json`):
 | eksterior | tiang_ukir (carved figure pillar, only on the outline of the house, ×36, each turned to face out of its side: 13 front, 15 back, 4 left, 4 right; no shadow, they stand in the deck's shadow) | `parts/eksterior/tiang_ukir.glb` | `npm run gen:eksterior` |
 | eksterior | tiang (plain round pillar, inside the outline, ×37) | `parts/eksterior/tiang.glb` | `npm run gen:eksterior` |
 | eksterior | dinding_luar (outer walls, doors, windows) | `parts/eksterior/dinding_luar.glb` | `npm run gen:eksterior` |
-| eksterior | pagar (usei railing: solid wall, rails, posts, 64 motif tiles stuck on both faces) | `parts/eksterior/pagar.glb` | `npm run gen:eksterior` (motif traced from `resource/models-raw/exterior/pagar-motif.glb`, see below) |
+| eksterior | pagar (usei railing: solid wall, rails, posts, 64 motif tiles stuck on both faces) | `parts/eksterior/pagar.glb` | `npm run gen:eksterior` (motif traced from `parts/eksterior/raw/pagar-motif.glb`, see below) |
 | eksterior | tangga (notched-log staircase, ×2) | `parts/eksterior/tangga.glb` | `npm run gen:eksterior` |
 | interior | dinding_dalam (inner walls at x = ±7) | `parts/interior/dinding_dalam.glb` | `npm run gen:interior` |
 | interior | tiang_penyangga (the one carved support post, placed 16×: 2 in the tilong, 1 in each dalam amin, 4 in the middle of the usei, 8 on the usei front row; plain wood, 3D carving) | `parts/interior/tiang_penyangga.glb` | `npm run gen:interior` (shape in `tools/generate/tiang-penyangga.mjs`) |
@@ -175,7 +175,7 @@ All coordinates are in the component's own local space.
 | Component | Local origin | Anchors |
 |---|---|---|
 | tanah | world origin | `anchor_house` (0, 0, 0) |
-| lantai | floor-top centre, front wall line | `anchor_base` (0, -1.8, 0) · pillar tops at y = -0.2: 73 pillars on a grid (13 × 5 at x = -15 … 15 step 2.5, z = -10, -5, 0, 3.35 and the front row z = 6.7, so the usei has three evenly spaced rows: 0, 3.35, 6.7, plus atang 3 × 2 at x = -2.5, 0, 2.5, z = -12.5, -15, plus x ±11 at z -5 under the amin posts; plan in `docs/design/denah-tiang-kolong.png`). Pillars on the outline get carved figures, named by side: `anchor_ukir_depan_00…12` (front row z 6.7, facing +z), `anchor_ukir_belakang_00…14` (z -10 except x 0, and the atang back z -15; facing -z), `anchor_ukir_kiri_00…03` (x -15 and the atang's x -2.5; facing -x), `anchor_ukir_kanan_00…03` (x 15 and the atang's x 2.5; facing +x). Corners belong to the front or back row. The other 37 are plain: `anchor_tiang_00…36`. The manifest turns each side's figures with `rotationY` (0 / 180 / -90 / 90); the figure's face is its local +z · `anchor_dinding` (0, 0, 0) · `anchor_pagar` (0, 0, 7) · `anchor_interior` (0, 0, 0) · `anchor_penyangga_dalam_01…04` (x = -11, ±2.5, 11, z -5) and `anchor_penyangga_usei_01…04` (x = -12.5, -5, 5, 12.5, z 3.35) and `anchor_penyangga_depan_02…07` (x = ±2.5, ±7.5, ±12.5, z 6.7) with `anchor_penyangga_ujung_kiri` / `_kanan` (x ∓15, z 6.7), on the deck top over a pillar · `anchor_tangga_kiri` (-13.75, 0, 7) · `anchor_tangga_kanan` (13.75, 0, 7) |
+| lantai | floor-top centre, front wall line | `anchor_base` (0, -1.8, 0) · pillar tops at y = -0.2: 73 pillars on a grid (13 × 5 at x = -15 … 15 step 2.5, z = -10, -5, 0, 3.35 and the front row z = 6.7, so the usei has three evenly spaced rows: 0, 3.35, 6.7, plus atang 3 × 2 at x = -2.5, 0, 2.5, z = -12.5, -15; plan in `docs/design/denah-tiang-kolong.png`). Pillars on the outline get carved figures, named by side: `anchor_ukir_depan_00…12` (front row z 6.7, facing +z), `anchor_ukir_belakang_00…14` (z -10 except x 0, and the atang back z -15; facing -z), `anchor_ukir_kiri_00…03` (x -15 and the atang's x -2.5; facing -x), `anchor_ukir_kanan_00…03` (x 15 and the atang's x 2.5; facing +x). Corners belong to the front or back row. The other 35 are plain: `anchor_tiang_00…34`. The manifest turns each side's figures with `rotationY` (0 / 180 / -90 / 90); the figure's face is its local +z · `anchor_dinding` (0, 0, 0) · `anchor_pagar` (0, 0, 7) · `anchor_interior` (0, 0, 0) · `anchor_penyangga_dalam_01…04` (x = -11, ±2.5, 11, z -5) and `anchor_penyangga_usei_01…04` (x = -12.5, -5, 5, 12.5, z 3.35) and `anchor_penyangga_depan_02…07` (x = ±2.5, ±7.5, ±12.5, z 6.7) with `anchor_penyangga_ujung_kiri` / `_kanan` (x ∓15, z 6.7), on the deck top over a pillar · `anchor_tangga_kiri` (-13.75, 0, 7) · `anchor_tangga_kanan` (13.75, 0, 7) |
 | tiang | bottom centre | `anchor_ground` (0, 0, 0) · `anchor_top` (0, 1.6, 0); radius ≤ 0.2 |
 | tiang_ukir | bottom centre | `anchor_ground` (0, 0, 0) · `anchor_top` (0, 1.6, 0); radius ≤ 0.28, faces +Z |
 | dinding_luar | base centre of the front wall (floor top) | `anchor_base` (0, 0, 0) · `anchor_rangka` (0, 3.0, 0) wall top |
@@ -219,7 +219,7 @@ Doorways are exactly 1.8 m high, so the walking player is 1.7 m tall (eye 1.6 m)
 
 The usei railing is a solid wall (0.04 m thick, 0.1 … 1.2 m, dark wood) between its rails, and the carved motif is
 stuck on **both faces** of it, so it shows from the stairs and from the veranda. The motif is the SketchUp model
-delivered as `resource/models-raw/exterior/pagar-motif.glb`: a framed 1 × 1 m tile in grey (frame and spirals), yellow,
+delivered as `parts/eksterior/raw/pagar-motif.glb`: a framed 1 × 1 m tile in grey (frame and spirals), yellow,
 red and green, 5 cm thick, 194 861 triangles, 17.8 MB. That is far too heavy to repeat 64 times, so
 `tools/lib/motif-trace.mjs` (run by `npm run gen:eksterior`) turns it into a light asset without changing the design:
 it finds the plate's thin axis itself, paints the front layer into a 1.5 mm bitmap per colour (nearer layers win),
@@ -240,16 +240,16 @@ file and rerun `npm run gen` to change the motif; colours get their names from t
 ### Viewer lighting and performance
 
 HUD options: **Night** (dark sky, dim blue moon, exposure 1.3), **Lamps on** (lamp lights and glowing cores),
-**Lamp shadows (tilong)**. URL options for demos and screenshots: `?night`, `?placeholders=0`, `?lamps=0`,
-`?lampshadows=0`, `?shadowzones=tilong,amin`, `?cam=x,y,z&look=x,y,z`. Lamps light at full strength (60 cd per lantern)
-at night only; by day they keep a faint glow (6 cd).
+**Lamp shadows**. URL options for demos and screenshots: `?night`, `?placeholders=0`, `?lamps=0`,
+`?lampshadows=0`, `?shadowzones=tilong,amin`, `?cam=x,y,z&look=x,y,z`. Lamps light at full strength (50 cd per lantern)
+at night only; by day they keep a faint glow (5 cd).
 
-Every lantern glows (emissive core), but in a forward renderer each real light costs every pixel, so the 17
-lanterns share **7 lights**, one per room half, at the centroid of their lanterns with the summed intensity
-(tilong kiri/kanan, amin kiri/kanan, usei kiri/kanan, atang; positions from the `anchor_cahaya` nodes of the
-lampu instances, `src/viewer/lamps.js`). Only the two tilong lights cast shadows (a point-light shadow is six
-extra depth renders and five more texture reads per pixel); they also keep the tilong light from leaking
-through the sekat into the amin. All rooms: `?shadowzones=tilong,amin`. The house is static, so the sun's and
+Every lantern glows (emissive core), but in a forward renderer each real light costs every pixel, so the 18
+lanterns share **8 lights**, one per room half, at the centroid of their lanterns with the summed intensity
+(tilong kiri/kanan, amin kiri/kanan, usei kiri/kanan/tengah, atang; positions from the `anchor_cahaya` nodes of the
+lampu instances, `src/viewer/lamps.js`). Every room's lights cast shadows by default (a point-light shadow is six
+extra depth renders and five more texture reads per pixel, so the governor turns them off if frames get slow); they also keep each
+room's light from leaking through the walls. Pick rooms: `?shadowzones=tilong,amin`. One lantern hangs under the raised middle tie beam of the usei (`anchor_lampu_usei`, x 0, z 3.35; its own light `cahaya_usei_tengah`). The house is static, so the sun's and
 the lamps' shadow maps are rendered once and again only when the visible geometry or the lights change; only the
 walk-mode flashlight updates its shadow every frame.
 
@@ -283,3 +283,34 @@ browser and reports:
 
 `npm test` also checks the parts against this contract and that `public/model/` is up to date
 with `parts/`. The viewer shows the same report in its panel.
+
+## Wall patterns (Dayak inlay)
+
+The wall textures (`motif_usei`, `motif_dalam`) are replaced by 3D inlay; the walls themselves stay. Source GLBs (one colour, no colours
+in the file) in `parts/interior/raw/`, traced by `tools/lib/motif-trace.mjs` and placed by `tools/lib/pola.mjs`
+(one shared geometry per pattern; the bands are a 4 mm front-face inlay to save triangles):
+
+- `pattern-dinding.glb` (6.56 x 4.63 m): the usei side of the front wall. Black ground (`#1A1A1A`), gold scrolls (`#FED700`) as solid relief
+  (the asset's own 8.8 cm thickness, scaled with the tile), whole tiles fitted to each wall piece between the doors; the piece above a door only gets the ground.
+- `pattern-top-down-dinding.glb` (0.79 x 2.71 m): turned on its side as a 0.6 m band along the top and the bottom of every inside
+  wall (tilong, dalam amin, atang): black ground (`#1A1A1A`), gold pattern, gold rail (`#FED700`, 3.5 cm) on the inner edge. The middle of
+  those walls is the plain wall.
+- Colours and sizes: `PALET` and `POLA` in `tools/lib/pola.mjs`. Wall faces take such a pattern through `decor` in `wall()`.
+
+## Where the source files live
+
+Everything for a part is under `parts/<area>/`: the generated parts (`parts/<area>/<part>.glb`, kept compressed by
+`npm run compress:parts`) and the files delivered by hand, such as the SketchUp / Sketchfab models the generators trace or
+place (`parts/<area>/raw/`: `eksterior/raw/pagar-motif.glb`; `interior/raw/pattern-dinding.glb`,
+`pattern-top-down-dinding.glb`, `tameng.glb`, `makser_hudoq.glb`, `mandau.glb`). The raw files may be Draco-compressed or not; the
+generators decode them first. `compress:parts` and the build only read the `.glb` files directly in an area folder, so `raw/` is never touched.
+
+## Benches (usei)
+
+`parts/interior/raw/bench.glb` (Sketchfab, 714 triangles) becomes the part `interior/bench.glb` (`tools/generate/bench.mjs`): 1.8 x 0.565 m,
+0.81 m high, origin at the footprint centre on the floor, the seat faces the part's +z (the backrest is at -z), one box collider.
+Six benches on the deck top, anchored on the lantai (`anchor_bench_kiri_NN`, `_kanan_NN`, `_tengah_NN`, y 0 = deck top):
+
+- along the side railings, back to the railing, facing the middle of the usei: `bench_kiri` (x -14.6, rotationY +90 faces +x) and
+  `bench_kanan` (x 14.6, rotationY -90 faces -x); z 1.3 and 4.6, either side of the railing's middle post (z 3.35), clear of the stair landing;
+- one row against the front railing, facing the front (+z): `bench_tengah`, two columns at x -1 and 1, z 6.26.

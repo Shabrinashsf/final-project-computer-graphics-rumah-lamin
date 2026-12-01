@@ -96,6 +96,18 @@ function lantai() {
   PENYANGGA_DALAM_X.forEach((x, i) => kids.push(anchor(`anchor_penyangga_dalam_${f2(i + 1)}`, x, 0, -5)));
   PENYANGGA_USEI_X.forEach((x, i) => kids.push(anchor(`anchor_penyangga_usei_${f2(i + 1)}`, x, 0, USEI_MID_Z)));
   PENYANGGA_DEPAN_X.forEach((x, i) => kids.push(anchor(`anchor_penyangga_depan_${f2(i + 2)}`, x, 0, FRONT_ROW_Z)));
+  // Benches on the usei (interior/bench.glb, a 3-seat bench 1.45 x 0.6 m, the seat faces the part's +z), on the deck top:
+  //   anchor_bench_kiri_NN / _kanan_NN   side areas: 4 rows facing the middle of the usei (the manifest turns them: kiri +90,
+  //                                      kanan -90), each row 3 benches pushed together along z; the first row is just inside the
+  //                                      first front post (x 12.5), the last just inside the second (x 7.5); the strip between the
+  //                                      row ends and the walls / railing stays open to walk (and the stairs stay clear)
+  //   anchor_bench_tengah_NN             one row of 3 along the front railing, backs to the railing, facing the house (-z; turned 180)
+  const BENCH_LEN = 1.45, BENCH_ROWS_X = [11.7, 10.2, 8.7, 7.2], BENCH_ROW_Z = [-1, 0, 1].map((k) => USEI_MID_Z + k * BENCH_LEN);
+  BENCH_ROWS_X.forEach((x, r) => BENCH_ROW_Z.forEach((z, c) => {
+    kids.push(anchor(`anchor_bench_kiri_${f2(r * 3 + c + 1)}`, -x, 0, z));
+    kids.push(anchor(`anchor_bench_kanan_${f2(r * 3 + c + 1)}`, x, 0, z));
+  }));
+  [-1, 0, 1].forEach((k, i) => kids.push(anchor(`anchor_bench_tengah_${f2(i + 1)}`, k * BENCH_LEN, 0, 6.3)));
   kids.push(anchor('anchor_penyangga_ujung_kiri', -15, 0, FRONT_ROW_Z));
   kids.push(anchor('anchor_penyangga_ujung_kanan', 15, 0, FRONT_ROW_Z));
   return group('lantai', kids);

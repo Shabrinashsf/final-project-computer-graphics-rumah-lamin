@@ -128,9 +128,9 @@ test('contract: walkable components have col_ colliders', () => {
 });
 
 // ---- Assembly ----
-test('assembly: solves 124 instances (13 + 73 pillars + 16 support posts + 18 lamps + 4 statues) without errors', () => {
+test('assembly: solves 151 instances (13 + 73 pillars + 16 support posts + 18 lamps + 27 benches + 4 statues) without errors', () => {
   assert.deepEqual(solved.errors, []);
-  assert.equal(solved.instances.length, 124);
+  assert.equal(solved.instances.length, 151);
   assert.equal(solved.instances.filter((i) => i.component === 'lampu').length, 18);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang_penyangga').length, 16);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang').length, 37, 'plain pillars inside');
@@ -498,4 +498,42 @@ test('motif: tiles stand on the two faces of the railing wall: front line z 6.7 
     (faceZ + faceX > 0 ? outer++ : inner++);
   }
   assert.equal(outer, inner, 'as many tiles on each face');
+});
+
+// ---- Benches on the usei (parts/interior/raw/bench.glb) ----
+test('benches: 4 rows of 3 on each side of the usei facing its middle, one row of 3 along the front railing facing the house', () => {
+  const benches = solved.instances.filter((i) => i.component === 'bench');
+  assert.equal(benches.length, 27);
+  const front = (i) => new Vector3(0, 0, 1).transformDirection(i.matrix);   // the direction the seat faces (the part's +z)
+  const groups = { kiri: [1, 0, 0], kanan: [-1, 0, 0], tengah: [0, 0, -1] };
+  for (const [side, dir] of Object.entries(groups)) {
+    const list = benches.filter((i) => i.id.startsWith(`bench_${side}_`));
+    assert.equal(list.length, side === 'tengah' ? 3 : 12, side);
+    for (const b of list) {
+      assert.ok(front(b).distanceTo(new Vector3(...dir)) < 1e-6, `${b.id} faces ${front(b).toArray().map((v) => v.toFixed(2))}`);
+      near(pos(b.matrix).y, 1.8, 'bench stands on the deck top');
+    }
+  }
+  // each side: rows at x 11.7, 10.2, 8.7, 7.2 (the first just inside the post at x 12.5, the last just inside the one at 7.5),
+  // 3 benches per row pushed together (centres 1.45 m apart) around the middle post row z 3.35
+  for (const sign of [-1, 1]) {
+    const list = benches.filter((i) => i.id.startsWith(sign < 0 ? 'bench_kiri_' : 'bench_kanan_')).map((i) => pos(i.matrix));
+    assert.deepEqual([...new Set(list.map((p) => +(p.x * sign).toFixed(2)))].sort((a, b) => b - a), [11.7, 10.2, 8.7, 7.2]);
+    for (const x of [11.7, 10.2, 8.7, 7.2]) {
+      const zs = list.filter((p) => Math.abs(p.x * sign - x) < 1e-6).map((p) => +p.z.toFixed(2)).sort((a, b) => a - b);
+      assert.deepEqual(zs, [1.9, 3.35, 4.8]);
+    }
+  }
+  const mid = benches.filter((i) => i.id.startsWith('bench_tengah_')).map((i) => pos(i.matrix));
+  assert.equal(new Set(mid.map((p) => p.z.toFixed(2))).size, 1, 'one row');
+  assert.deepEqual(mid.map((p) => +p.x.toFixed(2)).sort((a, b) => a - b), [-1.45, 0, 1.45]);
+  // human proportions: a 0.6 m deep, 1.15 m high bench, 1.45 m long (3 seats of ~0.48 m)
+  const b0 = bounds(benches[0].id);
+  assert.ok(Math.abs((b0.max.y - b0.min.y) - 1.15) < 0.02, `bench height ${b0.max.y - b0.min.y}`);
+  // every bench stays inside the usei, off the railing, the walls and the posts (the check reports overlaps)
+  for (const b of benches) {
+    const bb = bounds(b.id);
+    assert.ok(bb.min.x > -15 + 0.04 && bb.max.x < 15 - 0.04, `${b.id} x ${bb.min.x}..${bb.max.x}`);
+    assert.ok(bb.min.z > 0.2 && bb.max.z < 6.68 - 0.02, `${b.id} z ${bb.min.z}..${bb.max.z}`);
+  }
 });

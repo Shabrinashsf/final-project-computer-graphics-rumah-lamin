@@ -23,6 +23,7 @@ import { band as polaBand } from '../lib/pola.mjs';
 import { writeGLB } from '../lib/glb-writer.mjs';
 import { tiangPenyangga, SIKU_DIM } from './tiang-penyangga.mjs';
 import { lampu } from './lampu.mjs';
+import { bench } from './bench.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../../parts/interior');
 const H = 3.0;                          // wall height = floor to frame (floor plan: dinding 3 m)
@@ -172,3 +173,4 @@ emit('dinding_dalam', dindingDalam());
 emit('tiang_penyangga', tiangPenyangga(H)); // see tiang-penyangga.mjs
 emit('rangka', rangka());
 emit('lampu', lampu());   // see lampu.mjs
+emit('bench', (await bench()).root);   // see bench.mjs
