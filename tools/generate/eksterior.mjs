@@ -10,12 +10,13 @@ import * as THREE from 'three';
 import { traceMotif } from '../lib/motif-trace.mjs';
 import { plainGLB } from '../lib/sketchfab.mjs';
 import { dinding as polaDinding, band as polaBand } from '../lib/pola.mjs';
-import { MAT, boxFromMin, collider, anchor, merge, group } from '../lib/geom.mjs';
+import { MAT, boxFromMin, collider, anchor, merge, group, beam } from '../lib/geom.mjs';
 import { wall } from '../lib/walls.mjs';
 import { writeGLB } from '../lib/glb-writer.mjs';
 import { tiang, tiangUkir } from './eksterior-tiang.mjs';
 import { tangga, RAIL_X as STAIR_RAIL_X, NEWEL } from './eksterior-tangga.mjs';
 import { PENYANGGA } from './tiang-penyangga.mjs';
+import { kolongStructure, kolongShade } from './eksterior-kolong.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../../parts/eksterior');
 const f2 = (n) => String(n).padStart(2, '0');
@@ -44,12 +45,18 @@ function emit(name, root) {
 }
 
 // ---------------- lantai: deck slab + atang deck, pillar grid, attachment anchors ----------------
+const PILLAR_ROWS = [-10, -5, 0, USEI_MID_Z, FRONT_ROW_Z];   // main pillar rows (z)
+const ATANG_ROWS = [-12.5, -15];
+
 function lantai() {
   const kids = [
-    // x ±15.25: the carved corner pillars (radius ≤ 0.25) stay under the deck
-    boxFromMin('lantai_slab', MAT.kayuLantai, -15.25, -0.2, -10.2, 15.25, 0, 7.0),
+    // The deck is a timber floor inside the 0.2 m between the pillar tops (y -0.2) and the floor top (y 0):
+    // gelagar on every pillar row, joists across them (a doubled one under each inner wall, x ±7), floor
+    // boards and a rim board (tools/generate/eksterior-kolong.mjs). x ±15.25: the carved corner pillars
+    // (radius ≤ 0.25) stay under the deck. The colliders stay one box per deck area.
+    ...kolongStructure({ rows: PILLAR_ROWS, atangRows: ATANG_ROWS }),
+    kolongShade(),
     collider('col_lantai', -15.25, -0.2, -10.2, 15.25, 0, 7.0),
-    boxFromMin('lantai_atang', MAT.kayuLantai, -2.7, -0.2, -15.2, 2.7, 0, -10.2),
     collider('col_lantai_atang_0', -2.7, -0.2, -15.2, 2.7, 0, -10.2),
     anchor('anchor_base', 0, -1.8, 0),
     anchor('anchor_dinding', 0, 0, 0),
@@ -70,9 +77,9 @@ function lantai() {
   const pillars = [];
   // Rows z = -10, -5, 0, the usei middle row (3.35) and the front row. The usei (z 0 … 6.7) has three
   // evenly spaced rows: 0, 3.35, 6.7.
-  for (const z of [-10, -5, 0, USEI_MID_Z, FRONT_ROW_Z])
+  for (const z of PILLAR_ROWS)
     for (let c = 0; c < 13; c++) pillars.push([-15 + 2.5 * c, z]);
-  for (const z of [-12.5, -15]) for (const x of [-2.5, 0, 2.5]) pillars.push([x, z]);
+  for (const z of ATANG_ROWS) for (const x of [-2.5, 0, 2.5]) pillars.push([x, z]);
   for (const x of [-AMIN_X, AMIN_X]) pillars.push([x, -5]);   // under the posts of the side rooms (off the grid)
   const near = (a, b) => Math.abs(a - b) < 1e-6;
   const side = ([x, z]) => {
@@ -111,6 +118,37 @@ function lantai() {
   kids.push(anchor('anchor_penyangga_ujung_kiri', -15, 0, FRONT_ROW_Z));
   kids.push(anchor('anchor_penyangga_ujung_kanan', 15, 0, FRONT_ROW_Z));
   return group('lantai', kids);
+}
+
+// ---------------- door leaf (pintu), standing open ----------------
+// jambX: x of the hinge jamb of the opening; s: +1 when the opening runs from the jamb towards +x, -1 towards -x.
+// faceZ: z of the hinge line, just off the wall face (or frame) on the side the door opens to (-z).
+// Leaf: four vertical planks (alternating 4 / 3.4 cm, so the joints read), two ledges and a brace on the face
+// it opens to, 1 cm clear of the jambs and the floor. Open by DOOR_OPEN past closed, i.e. 10° past square.
+export const DOOR_OPEN = 100;
+export const DOOR_LEAF = { gap: 0.01, t: 0.04, ledge: 0.025 };
+function pintu(name, jambX, faceZ, s) {
+  const { gap, t, ledge } = DOOR_LEAF;
+  const W = DOOR.w - 2 * gap, y0 = gap, y1 = DOOR.h - gap;
+  const U = (u0, u1) => (s > 0 ? [u0, u1] : [-u1, -u0]);   // leaf-local x: along the closed leaf, away from the hinge
+  const boxes = [];
+  for (let k = 0; k < 4; k++) {
+    const [a, b] = U((k * W) / 4, ((k + 1) * W) / 4);
+    boxes.push(boxFromMin(`p${k}`, MAT.kayuDinding, a, y0, 0, b, y1, k % 2 ? t - 0.006 : t));
+  }
+  for (const [ya, yb] of [[0.25, 0.37], [1.42, 1.54]]) {
+    const [a, b] = U(0.05, W - 0.05);
+    boxes.push(boxFromMin(`l${ya}`, MAT.kayuDinding, a, ya, -ledge, b, yb, 0));
+  }
+  // brace from the low ledge at the hinge side up to the high ledge at the latch side
+  boxes.push(beam('brace', MAT.kayuDinding, [s * 0.14, 0.37, -ledge / 2 + 0.001], [s * (W - 0.14), 1.42, -ledge / 2 + 0.001], ledge - 0.002, 0.1));
+  const leaf = merge(name, boxes);
+  // closed: leaf-local +z is the side away from where it opens; open: turn about the hinge (y axis)
+  const rot = new THREE.Matrix4().makeRotationY(THREE.MathUtils.degToRad(s * DOOR_OPEN));
+  leaf.geometry.applyMatrix4(rot.setPosition(jambX + s * gap, 0, faceZ));
+  leaf.geometry.computeBoundingBox();
+  const b = leaf.geometry.boundingBox;
+  return [leaf, collider(`col_${name}`, b.min.x, 0, b.min.z, b.max.x, DOOR.h, b.max.z)];
 }
 
 // ---------------- dinding_luar: outer walls, two doors (front), doorway to the atang ----------------
@@ -161,6 +199,13 @@ function dindingLuar() {
     axis: 'x', c: 2.5, t: 0.12, a0: -14.94, a1: -10.06, H,
     faces: [{ side: -1, ...dalam }],
   }));
+
+  // Door leaves (S10): plank doors standing open inward (-z) at DOOR_OPEN, hinged on the jamb nearer the inner
+  // wall (front doors) / on the -x jamb (atang doorway, opening into the atang). Each gets a thin collider round
+  // the open leaf that leaves the doorway free.
+  parts.push(...pintu('pintu_depan_kiri', -DOOR_X - DOOR.w / 2, -0.06 - 0.02, 1));
+  parts.push(...pintu('pintu_depan_kanan', DOOR_X + DOOR.w / 2, -0.06 - 0.02, -1));
+  parts.push(...pintu('pintu_atang', -DOOR.w / 2, -10.06 - 0.04 - 0.01, 1));   // in front of the frame on the atang side
 
   return group('dinding_luar', parts,
     anchor('anchor_base', 0, 0, 0),

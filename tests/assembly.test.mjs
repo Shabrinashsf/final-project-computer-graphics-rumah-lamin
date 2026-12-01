@@ -146,8 +146,8 @@ test('assembly: check passes (ground contact + no overlaps > 1 cm)', () => {
 });
 
 // ---- Contract section 5: key world dimensions ----
-test('world: deck slab y 1.6..1.8, x ±15.25, z -15.2..7.0', () => {
-  const b = bounds('lantai');
+test('world: deck (beams, joists, boards, rim) y 1.6..1.8, x ±15.25, z -15.2..7.0', () => {
+  const b = bounds('lantai', 'lantai_');   // the deck itself, not the ground shade (kolong_bayangan)
   near(b.min.y, 1.6, 'deck bottom'); near(b.max.y, 1.8, 'deck top');
   near(b.min.x, -15.25, 'deck -x'); near(b.max.x, 15.25, 'deck +x');
   near(b.min.z, -15.2, 'deck back (atang)'); near(b.max.z, 7.0, 'deck front');
@@ -384,7 +384,7 @@ test('joint: every usei post stands over a deck pillar, and every pillar stays u
     const d = Math.min(...pillars.map((p) => Math.hypot(p.x - x, p.z - z)));
     assert.ok(d < 1e-3, `${name} at (${x}, ${z}) is ${d.toFixed(3)} m off the nearest pillar`);
   }
-  const deck = bounds('lantai', 'lantai_slab');
+  const deck = bounds('lantai', 'lantai_papan');   // the floor boards: the deck outline
   for (const id of pillarIds) {
     const b = bounds(id);
     const inMain = b.max.z <= deck.max.z + EPS && b.min.z >= -10.2 - 0.3;
@@ -537,4 +537,103 @@ test('benches: 4 rows of 3 on each side of the usei facing its middle, one row o
     assert.ok(bb.min.x > -15 + 0.04 && bb.max.x < 15 - 0.04, `${b.id} x ${bb.min.x}..${bb.max.x}`);
     assert.ok(bb.min.z > 0.2 && bb.max.z < 6.68 - 0.02, `${b.id} z ${bb.min.z}..${bb.max.z}`);
   }
+});
+
+// ---- Kolong: the deck is a timber floor (gelagar, joists, boards, rim) inside y 1.6 … 1.8 (S9, S4) ----
+const TOL = 2e-3;   // the parts are Draco-quantized (16 bit over the part)
+const partMeshes = (id, re) => {
+  const inst = byId[id];
+  return parts[inst.component].meshes.filter((m) => re.test(m.name))
+    .map((m) => ({ name: m.name, box: new Box3(new Vector3(...m.min), new Vector3(...m.max)).applyMatrix4(inst.matrix.clone().multiply(m.matrix)) }));
+};
+
+test('kolong: a beam (gelagar) on every pillar row sits on the pillar tops (1.6) and carries every pillar', () => {
+  const beams = partMeshes('lantai', /^lantai_gelagar_/);
+  assert.equal(beams.length, 7, 'rows z -15, -12.5, -10, -5, 0, 3.35, 6.7');
+  for (const { name, box } of beams) {
+    near(box.min.y, 1.6, `${name} bottom on the pillar tops`, TOL);
+    near(box.max.y, 1.72, `${name} top`, TOL);
+    assert.ok(box.max.z - box.min.z >= 0.15, `${name} width ${box.max.z - box.min.z}`);
+  }
+  const pillars = solved.instances.filter((i) => i.component === 'tiang' || i.component === 'tiang_ukir');
+  for (const p of pillars) {
+    const at = pos(p.matrix);
+    near(bounds(p.id).max.y, 1.6, `${p.id} top`);
+    const on = beams.find(({ box }) => Math.abs((box.min.z + box.max.z) / 2 - at.z) < TOL && box.min.x <= at.x - 0.15 && box.max.x >= at.x + 0.15);
+    assert.ok(on, `no beam over pillar ${p.id} (${at.x}, ${at.z})`);
+  }
+});
+
+test('kolong: joists on the beams, boards on the joists, floor top stays 1.8; rim board hides the ends', () => {
+  const j = bounds('lantai', 'lantai_balok');
+  near(j.min.y, 1.72, 'joists rest on the beams', TOL); near(j.max.y, 1.77, 'joist top', TOL);
+  const b = bounds('lantai', 'lantai_papan');
+  near(b.min.y, 1.77, 'boards on the joists', TOL); near(b.max.y, 1.8, 'floor top', TOL);
+  near(b.min.x, -15.25, 'boards -x', TOL); near(b.max.x, 15.25, 'boards +x', TOL);
+  near(b.min.z, -15.2, 'boards back (atang)', TOL); near(b.max.z, 7.0, 'boards front', TOL);
+  const r = bounds('lantai', 'lantai_lis');
+  near(r.min.y, 1.6, 'rim bottom', TOL); near(r.max.y, 1.77, 'rim under the board edge', TOL);
+  near(r.min.x, -15.25, 'rim -x', TOL); near(r.max.z, 7.0, 'rim front', TOL);
+  // walking still uses the two deck colliders, top at 1.8
+  const cols = colliderBoxes('lantai', 'col_lantai');
+  assert.equal(cols.length, 2);
+  for (const { name, box } of cols) near(box.max.y, 1.8, `${name} top`);
+});
+
+test('kolong: a doubled joist under each inner wall line (x = ±7) over the full depth of the walls (S4)', () => {
+  const wall = bounds('dinding_dalam');
+  for (const [tag, x] of [['kiri', -7], ['kanan', 7]]) {
+    const b = bounds('lantai', `lantai_balok_dinding_${tag}`);
+    near((b.min.x + b.max.x) / 2, x, `${tag} joist centred under the wall`, TOL);
+    assert.ok(b.max.x - b.min.x >= 0.159, `${tag} joist is doubled (${(b.max.x - b.min.x).toFixed(3)} m wide)`);
+    near(b.min.y, 1.72, `${tag} joist on the beams`, TOL); near(b.max.y, 1.77, `${tag} joist under the boards`, TOL);
+    assert.ok(b.min.z <= wall.min.z && b.max.z >= wall.max.z, `${tag} joist z ${b.min.z}..${b.max.z} does not cover the wall`);
+  }
+});
+
+test('kolong: the ground shade lies flat under the deck, just above the ground, a little larger than the deck', () => {
+  const s = bounds('lantai', 'kolong_bayangan');
+  near(s.min.y, 0.01, 'shade height', TOL); near(s.max.y, 0.01, 'shade is flat', TOL);
+  assert.ok(s.min.x < -15.25 && s.max.x > 15.25 && s.min.z < -15.2 && s.max.z > 7.0, 'covers the deck outline');
+  assert.ok(s.min.x > -15.25 - 2 && s.max.x < 15.25 + 2 && s.min.z > -15.2 - 2 && s.max.z < 7.0 + 2, 'at most 2 m past the deck edge');
+  // transparent (alphaMode BLEND) and no shadow of its own
+  const d = fs.readFileSync(new URL('../parts/eksterior/lantai.glb', import.meta.url));
+  const json = JSON.parse(d.subarray(20, 20 + d.readUInt32LE(12)).toString('utf8'));
+  const node = json.nodes.find((n) => n.name === 'kolong_bayangan');
+  assert.equal(node.extras?.castShadow, false);
+  const mat = json.materials[json.meshes[node.mesh].primitives[0].material];
+  assert.equal(mat.alphaMode, 'BLEND');
+});
+
+// ---- Door leaves (S10): open inward, hinged at one jamb, the doorway stays free ----
+const DOORS = [
+  { leaf: 'pintu_depan_kiri', jamb: -6.675, open: [-6.675, -5.825], wallZ: -0.06 },
+  { leaf: 'pintu_depan_kanan', jamb: 6.675, open: [5.825, 6.675], wallZ: -0.06 },
+  { leaf: 'pintu_atang', jamb: -0.425, open: [-0.425, 0.425], wallZ: -10.10 },   // on the atang side, past the frame
+];
+
+test('doors: three plank leaves stand open inward at their hinge jamb, with a collider that leaves the doorway free', () => {
+  const leaves = partMeshes('dinding_luar', /^pintu_/);
+  assert.equal(leaves.length, 3);
+  for (const d of DOORS) {
+    const leaf = leaves.find((l) => l.name === d.leaf)?.box;
+    assert.ok(leaf, `missing ${d.leaf}`);
+    assert.ok(leaf.min.y >= 1.8 && leaf.max.y <= 1.8 + 1.8, `${d.leaf} y ${leaf.min.y}..${leaf.max.y}`);
+    assert.ok(leaf.max.y - leaf.min.y > 1.7, `${d.leaf} is a full-height leaf`);
+    // open: the leaf stands across the wall (0.8 m deep along z), inside, next to its hinge jamb
+    assert.ok(leaf.max.z <= d.wallZ + 1e-3 && leaf.max.z - leaf.min.z > 0.75 && leaf.max.z - leaf.min.z < 1.0, `${d.leaf} z ${leaf.min.z}..${leaf.max.z}`);
+    assert.ok(Math.abs((leaf.min.x + leaf.max.x) / 2 - d.jamb) < 0.15 && leaf.max.x - leaf.min.x < 0.3, `${d.leaf} x ${leaf.min.x}..${leaf.max.x} not at the hinge`);
+    const col = colliderBoxes('dinding_luar', `col_${d.leaf}`);
+    assert.equal(col.length, 1, `${d.leaf} collider`);
+    const c = col[0].box;
+    assert.ok(c.min.x <= leaf.min.x + 1e-3 && c.max.x >= leaf.max.x - 1e-3 && c.min.z <= leaf.min.z + 1e-3 && c.max.z >= leaf.max.z - 1e-3, `${d.leaf} collider does not cover the leaf`);
+    const blocked = Math.max(0, Math.min(c.max.x, d.open[1]) - Math.max(c.min.x, d.open[0]));
+    assert.ok(d.open[1] - d.open[0] - blocked >= 0.78, `${d.leaf} blocks ${blocked.toFixed(3)} m of the doorway`);
+  }
+});
+
+test('walk: through the right front door as well (the open leaf does not block it)', () => {
+  const { s } = walk({ x: 6.25, y: 1.8, z: 5 }, { forward: 1 }, 6);
+  near(s.position.y, 1.8, 'floor height');
+  near(s.position.z, -9.94 + 0.3, 'stopped at back wall inner face + radius');
 });
