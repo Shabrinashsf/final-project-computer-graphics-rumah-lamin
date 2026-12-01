@@ -12,7 +12,7 @@ import { checkAssembly } from '../src/assembly/check.js';
 
 const manifest = loadManifest();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'models-'));
-const built = buildModels(tmp, manifest);
+const built = await buildModels(tmp, manifest);
 // the big areas are shipped meshopt-compressed (npm run build:models does the same)
 for (const [area, r] of Object.entries(built)) if (r.bytes > COMPRESS_ABOVE) await compressGLB(path.join(tmp, `${area}.glb`));
 
@@ -56,7 +56,7 @@ test('models: all areas together pass the assembly check', () => {
       instances.push({ id: i.id, component: i.id, matrix: i.matrix });
     }
   }
-  assert.equal(instances.length, 123);
+  assert.equal(instances.length, 124);
   const r = checkAssembly({ instances, parts, manifest });
   assert.deepEqual(r.groundErrors, []);
   assert.deepEqual(r.overlaps, []);

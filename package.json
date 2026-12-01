@@ -11,6 +11,7 @@
     "gen:interior": "node tools/generate/interior.mjs",
     "gen:placeholder": "node tools/generate/placeholders.mjs",
     "build:models": "node tools/build-models.mjs",
+    "compress:parts": "node tools/compress-parts.mjs",
     "gen": "npm run gen:eksterior && npm run gen:interior && npm run gen:placeholder && npm run gen:roof && npm run build:models",
     "check": "node tools/check.mjs",
     "test": "node --test tests/*.test.mjs",
@@ -25,6 +26,10 @@
     "three": "^0.186.1"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "draco3d": "^1.5.9",
     "meshoptimizer": "^1.3.0",
     "vite": "^8.3.5"
   }

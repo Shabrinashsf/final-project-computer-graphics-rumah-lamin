@@ -3,6 +3,7 @@
 import { Box3, Group, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { chunkBigMeshes } from './chunk.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import manifest from '../assembly/manifest.json';
 
@@ -27,7 +28,10 @@ function analyse(inst) {
 
 export async function assemble() {
   const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);   // the roof model is meshopt-compressed (tools/lib/glb-compress.mjs)
+  // the area models are Draco-compressed with WebP textures (tools/lib/glb-compress.mjs); the decoder is in public/draco/
+  const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+  loader.setDRACOLoader(draco);
+  loader.setMeshoptDecoder(MeshoptDecoder);   // (older builds of the roof were meshopt-compressed)
   const loadErrors = [];
   const root = new Group();
   root.name = 'rumah_lamin';
