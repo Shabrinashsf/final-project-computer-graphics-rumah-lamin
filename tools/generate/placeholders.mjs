@@ -26,7 +26,7 @@ const W = MAT.whitebox;
 const LIFT = 0.22;                         // shingle surface above the eave line, at the eave
 const BOARD_H = 0.28;                      // lisplang height (fascia; bargeboard measured vertically)
 const BOARD_T = 0.03;                      // lisplang thickness
-const SIRAP_TILE = { u: 1.25, v: 0.625 };  // sirap.png has 5 shingles per row -> 0.25 m shingles
+const SIRAP_TILE = { u: 1.25, v: 0.625 };  // sirap.jpg has 5 shingles per row -> 0.25 m shingles
 const MOTIF_TILE = { u: 1.6, v: 0.8 };     // motif_gelap.png is 2:1
 const PAGAR_ASPECT = 686 / 112;            // motif_pagar.png width / height
 

@@ -1,9 +1,10 @@
-// Generates the interior parts: dinding_dalam (inner walls), tiang_dalam (round posts that carry
-// the roof frame) and rangka (the roof frame between the wall/post tops and the roofs).
+// Generates the interior parts: dinding_dalam (inner walls), tiang_penyangga (the one carved
+// support post, placed in the tilong, the dalam amin and the usei — see tiang-penyangga.mjs) and rangka (the roof frame between the
+// wall/post tops and the roofs).
 // Run: npm run gen:interior   (then npm run build:models)
 //
 // The roof team builds on the rangka. Every roof is a gable; its underside must follow the
-// rafter (kasau) tops. In rangka-local coordinates (origin = front wall top centre, world (0, 4.8, 0)):
+// purlin (gording) and ridge-beam tops. In rangka-local coordinates (origin = front wall top centre, world (0, 4.8, 0)):
 //   atap (main)      : anchor_atap (0, 0.2, 0). Eaves on the wall lines z +0.1 / -10.1, ridge along x
 //                      at z -5, 3.0 up, x ±15.8
 //   atap_atang       : anchor_atap_atang (0, 0.2, -12.5). Eaves x ±3.2, ridge along z at x 0, 2.2 up.
@@ -16,9 +17,11 @@
 //   atap_usei_kanan  : anchor_atap_usei_kanan (11.425, 0.2, 0.1)
 import path from 'node:path';
 import * as THREE from 'three';
-import { MAT, boxFromMin, cylinder, collider, anchor, merge, group, beam } from '../lib/geom.mjs';
+import { MAT, boxFromMin, cylinder, anchor, merge, group, beam } from '../lib/geom.mjs';
 import { wall } from '../lib/walls.mjs';
 import { writeGLB } from '../lib/glb-writer.mjs';
+import { tiangPenyangga, SIKU_DIM } from './tiang-penyangga.mjs';
+import { lampu } from './lampu.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../../parts/interior');
 const H = 3.0;                          // wall height = floor to frame (floor plan: dinding 3 m)
@@ -45,31 +48,8 @@ function dindingDalam() {
   return group('dinding_dalam', parts, anchor('anchor_base', 0, 0, 0));
 }
 
-// ---------------- tiang_dalam: round posts from the floor up to the tie beams ----------------
-// Along the ridge line z = -5, under the tie beams, clear of the doors at x = ±6.25 / 0 and the
-// doorways in the inner walls (x = ±7). Each post has two carved brackets (siku) at the top.
-export const POSTS_X = [-12.5, -10, -2.5, 2.5, 10, 12.5];
-const POST_R = 0.13;
-function tiangDalam() {
-  const parts = [];
-  for (const [i, x] of POSTS_X.entries()) {
-    const n = String(i + 1).padStart(2, '0');
-    parts.push(cylinder(`tiang_dalam_${n}`, MAT.kayuUlin, POST_R, H, x, H / 2, -5, 16));
-    parts.push(collider(`col_tiang_dalam_${n}`, x - POST_R, 0, -5 - POST_R, x + POST_R, H, -5 + POST_R));
-    // Brackets: thin triangles in the Y-Z plane, one on each side of the post, under the beam.
-    const siku = [];
-    for (const s of [-1, 1]) {
-      const z0 = -5 + s * POST_R, z1 = -5 + s * 0.75;
-      siku.push(beam(`s${s}a`, MAT.motifDalam, [x, H - 0.05, z0], [x, H - 0.05, z1], 0.05, 0.1));
-      siku.push(beam(`s${s}b`, MAT.motifDalam, [x, H - 0.65, z0], [x, H - 0.1, z1], 0.05, 0.1));
-    }
-    parts.push(merge(`siku_${n}`, siku));
-  }
-  return group('tiang_dalam', parts, anchor('anchor_base', 0, 0, 0));
-}
-
 // ---------------- rangka: roof frames ----------------
-const K = () => MAT.kayuGelap;
+const K = () => MAT.kayuRangka;
 
 // One gable frame with its ridge along x. Pushes meshes into `out` (arrays per member kind).
 //   x0..x1          extent along the ridge (rafters), trusses at `trusses`
@@ -78,45 +58,30 @@ const K = () => MAT.kayuGelap;
 //   tieTop          top of the tie beams the trusses stand on
 //   flushX0         purlins and ridge beam start at x0 instead of overhanging it (x0 meets another roof)
 function gableFrame(out, { x0, x1, trusses, zA, zR, zB, wA, wB, yBase, rise, tieTop, flushX0 = false }) {
+  // Simplified traditional gable frame: on each tie beam a kuda-kuda (two principal rafters, a
+  // king post, two struts); along the roof two purlins (gording) per slope and the ridge beam
+  // (bubungan). The roof rests directly on the purlins and the ridge beam (their tops lie on the
+  // roof plane), so there are no common rafters, collar ties or wind braces.
   const top = yBase + rise;
   const roof = (z) => yBase + rise * (z >= zR ? (zA - z) / (zA - zR) : (z - zB) / (zR - zB));
-  const xs = [];
-  for (let x = x0; x <= x1 + 1e-9; x += 0.625) xs.push(+x.toFixed(4));
-  if (xs[xs.length - 1] < x1 - 1e-6) xs.push(x1);
-
-  // kasau (common rafters): top face on the roof plane
-  for (const x of xs) {
-    out.kasau.push(beam('k', K(), [x, yBase, zA], [x, top, zR], 0.06, 0.08, true));
-    out.kasau.push(beam('k', K(), [x, yBase, zB], [x, top, zR], 0.06, 0.08, true));
-  }
-  // gording (purlins): three per slope under the kasau, plus the ridge beam
+  const GD = 0.12;                                 // purlin depth
+  const xa = flushX0 ? x0 : x0 - 0.2, xb = x1 + 0.2;
   for (const zE of [zA, zB]) {
-    for (const t of [0.25, 0.5, 0.75]) {
+    for (const t of [1 / 3, 2 / 3]) {
       const z = zE + t * (zR - zE);
-      out.gording.push(boxFromMin('g', K(), flushX0 ? x0 : x0 - 0.1, roof(z) - 0.2, z - 0.05, x1 + 0.1, roof(z) - 0.08, z + 0.05));
+      out.gording.push(boxFromMin('g', K(), xa, roof(z) - GD, z - 0.06, xb, roof(z), z + 0.06));
     }
   }
-  out.bubungan.push(boxFromMin('r', K(), flushX0 ? x0 : x0 - 0.3, top - 0.32, zR - 0.08, x1 + 0.3, top - 0.1, zR + 0.08));
-  // longitudinal beam linking the king posts, and wind braces between neighbouring trusses
-  const yMid = tieTop + 0.35 * (top - tieTop);
-  out.kuda.push(boxFromMin('l', K(), trusses[0], yMid - 0.06, zR - 0.04, trusses[trusses.length - 1], yMid + 0.06, zR + 0.04));
-  for (let i = 0; i < trusses.length - 1; i++) {
-    const [xa, xb] = i % 2 ? [trusses[i + 1], trusses[i]] : [trusses[i], trusses[i + 1]];
-    out.kuda.push(beam('w', K(), [xa, tieTop + 0.1, zR], [xb, top - 0.4, zR], 0.05, 0.08));
-  }
-  // kuda-kuda (trusses): principal rafters under the purlins, king post, struts, collar ties
+  out.bubungan.push(boxFromMin('r', K(), xa, top - 0.2, zR - 0.08, xb, top, zR + 0.08));
   for (const x of trusses) {
-    out.kuda.push(beam('p', K(), [x, roof(wA) - 0.2, wA], [x, top - 0.2, zR], 0.1, 0.16, true));
-    out.kuda.push(beam('p', K(), [x, roof(wB) - 0.2, wB], [x, top - 0.2, zR], 0.1, 0.16, true));
-    out.kuda.push(boxFromMin('kp', K(), x - 0.07, tieTop, zR - 0.07, x + 0.07, top - 0.32, zR + 0.07));
+    // principal rafters carry the purlins: their top face lies GD under the roof plane
+    out.kuda.push(beam('p', K(), [x, roof(wA) - GD, wA], [x, top - GD, zR], 0.12, 0.16, true));
+    out.kuda.push(beam('p', K(), [x, roof(wB) - GD, wB], [x, top - GD, zR], 0.12, 0.16, true));
+    out.kuda.push(boxFromMin('kp', K(), x - 0.07, tieTop, zR - 0.07, x + 0.07, top - 0.2, zR + 0.07));
     for (const w of [wA, wB]) {
       const z = (w + zR) / 2;
-      out.kuda.push(beam('st', K(), [x, tieTop + 0.05, zR + Math.sign(w - zR) * 0.08], [x, roof(z) - 0.4, z], 0.08, 0.08));
+      out.kuda.push(beam('st', K(), [x, tieTop + 0.05, zR + Math.sign(w - zR) * 0.08], [x, roof(z) - GD - 0.16, z], 0.1, 0.1));
     }
-    const yc = tieTop + 0.65 * (top - 0.36 - tieTop);       // collar tie height
-    const t = (yc + 0.36 - yBase) / rise;                    // fraction up the slope where it meets the rafters
-    const zf = zA - t * (zA - zR), zb = zB + t * (zR - zB);
-    for (const dx of [-0.08, 0.08]) out.kuda.push(boxFromMin('c', K(), x + dx - 0.025, yc - 0.06, zb, x + dx + 0.025, yc + 0.06, zf));
   }
 }
 
@@ -138,7 +103,10 @@ function rangka() {
   main.plate.push(boxFromMin('pb', K(), -15.1, 0, -10.1, 15.1, 0.2, -9.9));
   main.plate.push(boxFromMin('pl', K(), -15.1, 0, -9.9, -14.9, 0.2, -0.1));
   main.plate.push(boxFromMin('pr', K(), 14.9, 0, -9.9, 15.1, 0.2, -0.1));
-  for (const x of range(-15, 15, 2.5)) main.tie.push(boxFromMin('t', K(), x - 0.08, 0, -10.1, x + 0.08, 0.2, 0.1));
+  for (const x of [...range(-15, 15, 2.5), -11, 11]) main.tie.push(boxFromMin('t', K(), x - 0.08, 0, -10.1, x + 0.08, 0.2, 0.1)); // ±11: over the amin posts
+  // balok melintang (along x) over the tilong/amin post row (z -5): the posts' ±x brackets carry it,
+  // the ±z brackets carry the tie beams; together they make the cross the posts' brackets hold.
+  main.plate.push(boxFromMin('px', K(), -15.1, 0, -5.09, 15.1, 0.2, -4.91));
   // eaves on the outer wall faces (z 0.1 / -10.1): the usei roofs meet the front eave there.
   // The truss feet stand 0.5 m in from the eaves, on the tie beams (closer in, the principal
   // rafters would dip below the wall plates).
@@ -157,9 +125,11 @@ function rangka() {
 
   // ---- usei: plate on the usei posts, tie beams back to the front wall, three gable frames
   // in a "_ - _" layout: kiri and kanan at the main roof level, tengah (over the tilong) 0.5 m higher.
-  const POST_Z = 6.7;                                     // tiang_usei row (world z)
+  const POST_Z = 6.7;                                     // usei front post row (world z)
   usei.plate.push(boxFromMin('up', K(), -15.1, 0, POST_Z - 0.12, 15.1, 0.2, POST_Z + 0.12));
   for (const x of range(-15, 15, 2.5)) usei.tie.push(boxFromMin('ut', K(), x - 0.08, 0, 0.1, x + 0.08, 0.2, POST_Z + 0.12));
+  // balok melintang (along x) over the usei middle post row (z 3.35, halfway between the front wall and the front row)
+  usei.plate.push(boxFromMin('ux', K(), -15.1, 0, 3.26, 15.1, 0.2, 3.44));
   const RAISE = 0.5;
   const sec = { zA: 7.4, zR: 3.75, zB: 0.1, wA: POST_Z, wB: 0.6, rise: 2.0 };
   gableFrame(usei, { ...sec, x0: -15, x1: -7.5, trusses: range(-15, -7.5, 2.5), yBase: 0.2, tieTop: 0.2 });
@@ -178,7 +148,7 @@ function rangka() {
     kids.push(merge(`${name}_balok_tarik`, o.tie));
     kids.push(merge(`${name}_kuda_kuda`, o.kuda));
     kids.push(merge(`${name}_gording`, [...o.gording, ...o.bubungan]));
-    kids.push(merge(`${name}_kasau`, o.kasau));
+    if (o.kasau.length) kids.push(merge(`${name}_kasau`, o.kasau));
   }
   return group('rangka', kids,
     anchor('anchor_base', 0, 0, 0),
@@ -186,9 +156,14 @@ function rangka() {
     anchor('anchor_atap_atang', 0, 0.2, -12.5),
     anchor('anchor_atap_usei_kiri', -11.425, 0.2, 0.1),
     anchor('anchor_atap_usei_tengah', 0, 0.2 + RAISE, 0.1),
-    anchor('anchor_atap_usei_kanan', 11.425, 0.2, 0.1));
+    anchor('anchor_atap_usei_kanan', 11.425, 0.2, 0.1),
+    // atang lamp: a short cord under the middle atang tie beam, its hook at the same height as the
+    // lamp hooks on the support posts' bracket tips (wall top - SIKU_DIM.TIP_LEN)
+    cylinder('tali_lampu_atang', MAT.kayuRangka, 0.01, SIKU_DIM.TIP_LEN, 0, -SIKU_DIM.TIP_LEN / 2, -12.5, 6),
+    anchor('anchor_lampu_atang', 0, -SIKU_DIM.TIP_LEN, -12.5));
 }
 
 emit('dinding_dalam', dindingDalam());
-emit('tiang_dalam', tiangDalam());
+emit('tiang_penyangga', tiangPenyangga(H)); // see tiang-penyangga.mjs
 emit('rangka', rangka());
+emit('lampu', lampu());   // see lampu.mjs
