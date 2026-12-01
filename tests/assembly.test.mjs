@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Box3, Vector3 } from 'three';
 import { readGLB } from '../tools/lib/glb-reader.mjs';
 import { solveAssembly } from '../src/assembly/solve.js';
@@ -452,7 +453,7 @@ test('lamps: the atang lamp hangs from the middle atang tie beam at the same hei
 // ---- Railing motif (parts/eksterior/raw/pagar-motif.glb, traced by tools/lib/motif-trace.mjs) ----
 import { traceMotif } from '../tools/lib/motif-trace.mjs';
 import { plainGLB } from '../tools/lib/sketchfab.mjs';
-const motifSrc = traceMotif(await plainGLB(new URL('../parts/eksterior/raw/pagar-motif.glb', import.meta.url).pathname));   // the file may be Draco-compressed
+const motifSrc = traceMotif(await plainGLB(fileURLToPath(new URL('../parts/eksterior/raw/pagar-motif.glb', import.meta.url))));   // the file may be Draco-compressed
 
 test('motif: the traced tile keeps its four colours, the proportions and a light triangle count', () => {
   assert.deepEqual(motifSrc.parts.map((p) => p.name).sort(), ['abu', 'emas', 'hijau', 'merah']);
