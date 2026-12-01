@@ -1,6 +1,6 @@
 import './style.css';
 import {
-  ACESFilmicToneMapping, Color, DirectionalLight, Euler, Fog, HemisphereLight, PCFShadowMap,
+  ACESFilmicToneMapping, AgXToneMapping, DirectionalLight, Euler, Fog, HemisphereLight, NeutralToneMapping, PCFShadowMap,
   PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -12,6 +12,7 @@ import { loadHotspots, makeHotspotMarkers, pickHotspot } from './viewer/hotspots
 import { PLAYER, createPlayerState, stepPlayer } from './walk/collision.js';
 import { createFlashlight, setFlashlight } from './walk/flashlight.js';
 import { createGovernor } from './viewer/perf.js';
+import { createEnvironment } from './viewer/environment.js';
 import { LAMP, createLampLights, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
 
 const app = document.getElementById('app');
@@ -23,15 +24,17 @@ const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-per
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = SRGBColorSpace;
-renderer.toneMapping = ACESFilmicToneMapping;
+// AgX: wood stays brown (ACES pushed it to orange), the sky and white ornaments roll off softly. ?tm=aces|neutral
+// switches the curve for comparison (set before any shader compiles: it is part of every program).
+const TM = { aces: ACESFilmicToneMapping, agx: AgXToneMapping, neutral: NeutralToneMapping };
+renderer.toneMapping = TM[new URLSearchParams(location.search).get('tm')] ?? AgXToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
 app.prepend(renderer.domElement);
 
 const scene = new Scene();
-scene.background = new Color(0x87ceeb);
-scene.fog = new Fog(0x87ceeb, 90, 260);
+scene.fog = new Fog(0x87ceeb, 60, 380);   // colour: the sky's horizon haze (environment.js); ends before the far plane
 
 const camera = new PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.05, 400);
 camera.position.set(28, 14, 32);
@@ -49,13 +52,19 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 sun.shadow.autoUpdate = false; // the house is static: render the sun's shadow map only when something changes
 scene.add(sun, sun.target);
+// sky background, environment light (from that sky) and the far ground, all prepared once before any shader compiles
+const env = createEnvironment(renderer, scene, { sunDirection: sun.position.clone().sub(sun.target.position) });
 
 // Day / night. At night the sky goes dark, the sun becomes a dim blue moon and the lanterns carry the light.
-const SKY = { day: { sky: 0x87ceeb, hemi: 1.0, sun: 2.6, sunColor: 0xfff1d6, exposure: 1.0 }, night: { sky: 0x0b1226, hemi: 0.18, sun: 0.35, sunColor: 0x9fb6ff, exposure: 1.3 } };
+// env: intensity of the sky light probe (environment.js); the hemisphere light is lowered by day so the
+// two together give about the old ambient level (the kolong and the interior must not wash out).
+const SKY = {
+  day: { hemi: 0.55, env: 1.0, sun: 2.6, sunColor: 0xfff1d6, exposure: 1.25 },
+  night: { hemi: 0.18, env: 0.05, sun: 0.35, sunColor: 0x9fb6ff, exposure: 1.3 },
+};
 function setNight(on) {
   const s = on ? SKY.night : SKY.day;
-  scene.background.set(s.sky);
-  scene.fog.color.set(s.sky);
+  env.setNight(on, { environmentIntensity: s.env });
   hemi.intensity = s.hemi;
   sun.intensity = s.sun;
   sun.color.set(s.sunColor);
@@ -220,6 +229,12 @@ async function load() {
     return;
   }
   const tModels = performance.now() - t0;
+  await env.ready;   // the sky light probe's coefficients (read back from the GPU) are in before the first frame
+  // Blended (alpha BLEND) surfaces, such as the soft ground shadow decal under the house, cast no shadow: the
+  // shadow map would treat them as solid. (Alpha-tested cut-outs still do, their holes are honoured.)
+  asm.root.traverse((o) => {
+    if (o.isMesh && (Array.isArray(o.material) ? o.material : [o.material]).some((m) => m.transparent)) o.castShadow = false;
+  });
   scene.add(asm.root);
   colliders = asm.colliders;
   lampLights = createLampLights(scene, asm.lamps);
