@@ -1,6 +1,41 @@
 {
   "area": "eksterior",
   "hotspots": [
-    { "id": "tangga-kiri", "title": "Tangga kiri", "description": "Contoh hotspot. Ganti dengan penjelasan tangga takik.", "position": [-13.75, 1.2, 8.2] }
+    {
+      "id": "tangga",
+      "title": "Tangga masuk",
+      "description": "Rumah lamin berdiri di atas tiang, jadi satu-satunya jalan naik ke usei adalah tangga kayu. Tangga ini memakai dua batang kayu bulat sebagai ibu tangga, dan anak tangga yang tebal diletakkan di atasnya. Pegangan tangga bertumpu pada tiang pagar di atas dan tiang kaki di tanah. Ada dua tangga, di sudut kiri dan kanan depan rumah.",
+      "position": [-13.75, 1.2, 8.2]
+    },
+    {
+      "id": "tiang-ukir",
+      "title": "Tiang patung (tiang ukir)",
+      "description": "Tiang kolong di sekeliling rumah diukir menjadi sosok penjaga berwajah besar, bertelinga panjang dan bermahkota. Dalam tradisi Dayak, patung seperti ini dipercaya menjaga rumah dan penghuninya. Tiang di bagian dalam kolong dibiarkan polos.",
+      "position": [-10, 1.0, 7.3]
+    },
+    {
+      "id": "kolong",
+      "title": "Kolong",
+      "description": "Lantai rumah berada sekitar 1,8 m di atas tanah. Rumah panggung seperti ini terhindar dari banjir dan binatang, dan udara bisa mengalir di bawah lantai. Lantai papan bertumpu pada balok anak dan gelagar yang dipikul langsung oleh tiang-tiang kolong.",
+      "position": [-6, 0.8, 2]
+    },
+    {
+      "id": "usei",
+      "title": "Usei (serambi)",
+      "description": "Usei adalah serambi terbuka selebar 30 × 7 m di depan rumah. Di sini penghuni berkumpul, menerima tamu dan mengadakan kegiatan bersama. Atapnya terdiri dari tiga bagian; bagian tengah dibuat lebih tinggi.",
+      "position": [0, 2.6, 2.0]
+    },
+    {
+      "id": "pagar-usei",
+      "title": "Pagar usei",
+      "description": "Pagar setinggi 1,3 m mengelilingi usei dan bertumpu pada tiang-tiang penyangga di barisan depan. Panelnya dihiasi motif ukiran Dayak. Warna-warna pada motif Dayak umumnya punya makna simbolis.",
+      "position": [-5, 2.6, 7.0]
+    },
+    {
+      "id": "dinding-depan",
+      "title": "Dinding depan",
+      "description": "Dinding depan menghadap usei dan dihiasi motif Dayak. Dua pintu di dinding ini masuk ke dalam amin, ruang tinggal di bagian tengah rumah. Kiri dan kanannya ada tilong, ruang di sisi rumah.",
+      "position": [-10, 3.6, 0.3]
+    }
   ]
 }
