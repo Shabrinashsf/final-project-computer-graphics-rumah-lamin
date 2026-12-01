@@ -1,6 +1,7 @@
 // Merges several GLB files into one. Each instance becomes a top-level node (named by its id,
 // with a world matrix and `extras`) holding a copy of its source file's scene nodes. Meshes,
 // materials and textures of a source file are stored once and shared by all its instances.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -14,7 +15,8 @@ function parseGLB(file) {
   return { json, bin };
 }
 
-// instances: [{ id, file, matrix: number[16] (column-major), extras?: object }]
+// instances: [{ id, file, matrix: number[16] (column-major), extras?: object, hide?: string[] }]
+// hide: names of top-level nodes of the source file to leave out for this instance.
 export function mergeGLBs(outPath, instances, generator = 'rumah-lamin glb-merge') {
   const out = {
     asset: { version: '2.0', generator },
@@ -26,27 +28,49 @@ export function mergeGLBs(outPath, instances, generator = 'rumah-lamin glb-merge
   const bins = [];
   let binLength = 0;
   const sources = new Map(); // file -> { json, offsets }
+  const extensions = new Set();   // glTF extensions used by any source (e.g. emissive strength)
+  const imageByHash = new Map(); // identical images (e.g. the same texture in several parts) are stored once
+
+  // Appends bytes to the output buffer (4-byte aligned) and returns a new bufferView index.
+  function pushView(bytes, view) {
+    const pad = (4 - (binLength % 4)) % 4;
+    if (pad) { bins.push(Buffer.alloc(pad)); binLength += pad; }
+    const v = { ...view, buffer: 0, byteOffset: binLength, byteLength: bytes.length };
+    bins.push(bytes);
+    binLength += bytes.length;
+    return out.bufferViews.push(v) - 1;
+  }
 
   function addSource(file) {
     if (sources.has(file)) return sources.get(file);
     const { json, bin } = parseGLB(file);
-    const pad = (4 - (binLength % 4)) % 4;
-    if (pad) { bins.push(Buffer.alloc(pad)); binLength += pad; }
-    const base = binLength;
-    bins.push(bin);
-    binLength += bin.length;
+    for (const e of json.extensionsUsed ?? []) if (!extensions.has(e)) extensions.add(e);
+    const viewBytes = (v) => bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength);
 
     const o = {
-      bufferView: out.bufferViews.length, accessor: out.accessors.length, image: out.images.length,
-      sampler: out.samplers.length, texture: out.textures.length, material: out.materials.length,
-      mesh: out.meshes.length,
+      accessor: out.accessors.length, sampler: out.samplers.length, texture: out.textures.length,
+      material: out.materials.length, mesh: out.meshes.length,
     };
-    for (const v of json.bufferViews ?? []) out.bufferViews.push({ ...v, buffer: 0, byteOffset: (v.byteOffset ?? 0) + base });
-    for (const a of json.accessors ?? []) out.accessors.push({ ...a, bufferView: a.bufferView + o.bufferView });
-    for (const im of json.images ?? []) out.images.push({ ...im, bufferView: im.bufferView + o.bufferView });
+    // images first: an image whose bytes were seen before reuses that image (and its bytes)
+    const imageViews = new Set((json.images ?? []).map((im) => im.bufferView));
+    const imageMap = (json.images ?? []).map((im) => {
+      const bytes = viewBytes(json.bufferViews[im.bufferView]);
+      const hash = crypto.createHash('sha1').update(bytes).digest('hex');
+      if (!imageByHash.has(hash)) {
+        const view = pushView(bytes, {});
+        imageByHash.set(hash, out.images.push({ ...im, bufferView: view }) - 1);
+      }
+      return imageByHash.get(hash);
+    });
+    const viewMap = (json.bufferViews ?? []).map((v, i) => {
+      if (imageViews.has(i)) return -1;
+      const { byteOffset, byteLength, buffer, ...rest } = v;
+      return pushView(viewBytes(v), rest);
+    });
+    for (const a of json.accessors ?? []) out.accessors.push({ ...a, bufferView: viewMap[a.bufferView] });
     for (const s of json.samplers ?? []) out.samplers.push(s);
     for (const t of json.textures ?? []) {
-      out.textures.push({ ...t, source: t.source + o.image, ...(t.sampler !== undefined && { sampler: t.sampler + o.sampler }) });
+      out.textures.push({ ...t, source: imageMap[t.source], ...(t.sampler !== undefined && { sampler: t.sampler + o.sampler }) });
     }
     for (const m of json.materials ?? []) {
       const c = structuredClone(m);
@@ -89,11 +113,13 @@ export function mergeGLBs(outPath, instances, generator = 'rumah-lamin glb-merge
     const top = { name: inst.id, matrix: inst.matrix };
     if (inst.extras) top.extras = inst.extras;
     const i = out.nodes.push(top) - 1;
-    top.children = roots.map((r) => copyNode(src, r));
+    const hide = new Set(inst.hide ?? []);
+    top.children = roots.filter((r) => !hide.has(src.json.nodes[r].name)).map((r) => copyNode(src, r));
     out.scenes[0].nodes.push(i);
   }
 
   for (const k of ['images', 'textures', 'samplers', 'materials']) if (!out[k].length) delete out[k];
+  if (extensions.size) out.extensionsUsed = [...extensions];
   const bin = Buffer.concat([...bins, Buffer.alloc((4 - (binLength % 4)) % 4)]);
   out.buffers.push({ byteLength: bin.length });
 

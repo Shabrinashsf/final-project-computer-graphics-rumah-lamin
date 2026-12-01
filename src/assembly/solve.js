@@ -2,7 +2,9 @@
 //
 // anchorsByComponent: { [componentName]: { [anchorName]: Matrix4 } }   (component-local)
 // manifest.instances: [{ id, component, attach?: { anchor, to: 'parentId.anchorName', rotationY? },
-//                        position?: [x,y,z], rotationY? }]
+//                        position?: [x,y,z], rotationY?, hide?: [top-level node names] }]
+// `hide` is passed through: the model build leaves those nodes of the component out (e.g. the
+// brackets of a support post that would stick out of the house).
 // A '*' in attach.to expands into one instance per matching parent anchor; the matched
 // part is appended to the id (tiang + anchor_tiang_03 -> tiang_03).
 import { MathUtils, Matrix4 } from 'three';
@@ -32,7 +34,7 @@ export function solveAssembly(manifest, anchorsByComponent) {
       if (!inst.attach) {
         const m = new Matrix4().multiply(rotY(inst.rotationY));
         if (inst.position) m.setPosition(...inst.position);
-        world.set(inst.id, { id: inst.id, component: inst.component, matrix: m, parent: null, joint: null });
+        world.set(inst.id, { id: inst.id, component: inst.component, matrix: m, parent: null, joint: null, ...(inst.hide && { hide: inst.hide }) });
         continue;
       }
       const [parentId, parentAnchorPattern] = inst.attach.to.split('.');
@@ -72,6 +74,7 @@ export function solveAssembly(manifest, anchorsByComponent) {
           matrix: m,
           parent: parentId,
           joint: `${inst.attach.anchor} -> ${parentId}.${t.name}`,
+          ...(inst.hide && { hide: inst.hide }),
         });
       }
     }

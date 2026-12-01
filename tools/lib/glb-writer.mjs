@@ -28,6 +28,7 @@ export function writeGLB(outPath, root) {
   const chunks = [];
   let byteLength = 0;
   const materialIndex = new Map();
+  const meshIndex = new Map(); // meshes sharing one geometry + material are written once
   const textureIndex = new Map();
 
   function pushBytes(bytes, target) {
@@ -88,7 +89,21 @@ export function writeGLB(outPath, root) {
       roughnessFactor: mat.roughness ?? 0.9,
     };
     if (mat.userData?.texture) pbr.baseColorTexture = { index: addTexture(mat.userData.texture) };
+    // glTF metallic-roughness map: roughness in green, metallic in blue (0); the factors scale it.
+    if (mat.userData?.mr) {
+      pbr.metallicRoughnessTexture = { index: addTexture(mat.userData.mr) };
+      pbr.roughnessFactor = 1;
+    }
     const out = { name: mat.name || `mat_${json.materials.length}`, pbrMetallicRoughness: pbr };
+    if (mat.userData?.normal) out.normalTexture = { index: addTexture(mat.userData.normal), scale: 1 };
+    if (mat.emissive && (mat.emissive.r || mat.emissive.g || mat.emissive.b)) {
+      out.emissiveFactor = [mat.emissive.r, mat.emissive.g, mat.emissive.b];
+      if ((mat.emissiveIntensity ?? 1) !== 1) {
+        out.extensions = { KHR_materials_emissive_strength: { emissiveStrength: mat.emissiveIntensity } };
+        json.extensionsUsed ??= [];
+        if (!json.extensionsUsed.includes('KHR_materials_emissive_strength')) json.extensionsUsed.push('KHR_materials_emissive_strength');
+      }
+    }
     if (mat.side === THREE.DoubleSide) out.doubleSided = true;
     // Cut-outs (ornaments): alphaTest > 0 → MASK with that cutoff; real transparency → BLEND.
     if (mat.alphaTest > 0) {
@@ -129,7 +144,12 @@ export function writeGLB(outPath, root) {
     if (p.x || p.y || p.z) node.translation = [p.x, p.y, p.z];
     if (q.x || q.y || q.z || q.w !== 1) node.rotation = [q.x, q.y, q.z, q.w];
     if (s.x !== 1 || s.y !== 1 || s.z !== 1) node.scale = [s.x, s.y, s.z];
-    if (obj.isMesh) node.mesh = addMesh(obj);
+    if (obj.userData && Object.keys(obj.userData).length) node.extras = { ...obj.userData }; // e.g. { castShadow: false }
+    if (obj.isMesh) {
+      const key = `${obj.geometry.uuid}|${obj.material.uuid}`;
+      if (!meshIndex.has(key)) meshIndex.set(key, addMesh(obj));
+      node.mesh = meshIndex.get(key);
+    }
     const idx = json.nodes.push(node) - 1;
     const children = obj.children.map(addNode);
     if (children.length) node.children = children;

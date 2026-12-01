@@ -16,7 +16,7 @@ const FRAME_W = 0.08;
 const FRAME_D = 0.04;
 
 export function wall(name, spec) {
-  const { axis, c, t, a0, a1, H, openings = [], faces = [], splits = [], frameSide = null, core = MAT.kayuGelap } = spec;
+  const { axis, c, t, a0, a1, H, openings = [], faces = [], splits = [], frameSide = null, core = MAT.kayuDinding } = spec;
   // Box in run coordinates (a along the run, n across it) → world min/max.
   const toBox = (aa0, aa1, y0, y1, n0, n1) => (axis === 'z' ? [aa0, y0, n0, aa1, y1, n1] : [n0, y0, aa0, n1, y1, aa1]);
 

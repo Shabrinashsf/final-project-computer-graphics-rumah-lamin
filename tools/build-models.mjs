@@ -37,6 +37,7 @@ export function buildModels(outDir = MODEL_DIR, manifest = loadManifest()) {
         file: path.join(PARTS_DIR, manifest.components[i.component].src),
         matrix: i.matrix.toArray(),
         extras: { component: i.component, placeholder: Boolean(manifest.components[i.component].placeholder) },
+        ...(i.hide && { hide: i.hide }),
       }));
     results[area] = mergeGLBs(path.join(outDir, `${area}.glb`), list, `rumah-lamin build-models (${area})`);
   }

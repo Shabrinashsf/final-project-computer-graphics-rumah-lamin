@@ -3,9 +3,20 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ---- Materials (one shared instance per name; textures live in public/textures/<area>) ----
-function mat(name, texture, color = 0xffffff, roughness = 0.9) {
+// extra: { normal, mr, tile } — normal map file, glTF metallic-roughness map file (roughness in
+// green, metallic 0), and metres per texture repeat (the default for geometry built with it).
+function mat(name, texture, color = 0xffffff, roughness = 0.9, extra = {}) {
   const m = new THREE.MeshStandardMaterial({ name, color, roughness, metalness: 0 });
   if (texture) m.userData.texture = texture;
+  if (extra.normal) m.userData.normal = extra.normal;
+  if (extra.mr) m.userData.mr = extra.mr;
+  if (extra.tile) m.userData.tile = extra.tile;
+  return m;
+}
+
+// Emissive material (a lamp's glowing core). intensity > 1 is written as KHR_materials_emissive_strength.
+function glow(name, color, intensity) {
+  const m = new THREE.MeshStandardMaterial({ name, color: 0x000000, emissive: color, emissiveIntensity: intensity, roughness: 1, metalness: 0 });
   return m;
 }
 
@@ -18,6 +29,14 @@ function cutout(name, texture) {
 }
 
 export const MAT = {
+  // Wood, one texture per surface (made by tools/process-textures.py from resource/textures-raw)
+  kayuLantai: mat('Kayu_Lantai', 'eksterior/kayu_lantai.jpg', 0xffffff, 1, { normal: 'eksterior/kayu_lantai_n.jpg', mr: 'eksterior/kayu_lantai_mr.jpg', tile: 0.8 }), // deck, stair treads (jati)
+  kayuTiang: mat('Kayu_Tiang', 'eksterior/kayu_tiang.jpg', 0xffffff, 1, { mr: 'eksterior/kayu_tiang_mr.jpg', tile: 0.6 }),   // pillars, support posts, stair logs (mahoni)
+  kayuDinding: mat('Kayu_Dinding', 'eksterior/kayu_dinding.jpg', 0xffffff, 0.9, { tile: 1.5 }),                              // wall cores, frames, railing wood
+  kayuRangka: mat('Kayu_Rangka', 'interior/kayu_rangka.jpg', 0xffffff, 0.9, { tile: 1.0 }),                                  // roof frame
+  // the glowing core of a hanging lantern (lampu gantung): warm emissive light
+  lampuCahaya: glow('Lampu_Cahaya', 0xffc46b, 4),
+  // Old plain-wood placeholders: still used by the roof placeholders and the unit tests
   kayuGelap: mat('Kayu_Gelap', 'eksterior/kayu_gelap.png'),
   kayuUlin: mat('Kayu_Ulin', 'eksterior/kayu_ulin.png'),
   motifGelap: mat('Motif_Gelap', 'atap/motif_gelap.png', 0xffffff, 0.8),
@@ -26,7 +45,7 @@ export const MAT = {
   motifUsei: mat('Motif_Usei', 'eksterior/motif_usei.jpg', 0xffffff, 0.8),   // front wall, veranda side
   motifDalam: mat('Motif_Dalam', 'interior/motif_dalam.jpg', 0xffffff, 0.8), // walls inside tilong/amin/atang
   motifPagar: mat('Motif_Pagar', 'eksterior/motif_pagar.png', 0xffffff, 0.8), // veranda railing panels
-  sirap: mat('Sirap', 'atap/sirap.png', 0xffffff, 0.85),                        // wooden roof shingles
+  sirap: mat('Sirap', 'atap/sirap.jpg', 0xffffff, 0.85),                        // wooden roof shingles
   lisplang: mat('Lisplang', 'eksterior/motif_pagar.png', 0xffffff, 0.8),         // eave/rake boards (same motif as the railing)
   ornamenTengah: cutout('Ornamen_Tengah', 'atap/ornamen_tengah.png'),            // ridge centre ornament
   ornamenUjung: cutout('Ornamen_Ujung', 'atap/ornamen_ujung.png'),               // ridge end ornament (mirror via UVs)
@@ -61,7 +80,7 @@ export function meterUVs(geometry, tile = 1) {
 }
 
 // Box mesh positioned by its CENTRE.
-export function box(name, material, w, h, d, x = 0, y = 0, z = 0, tile = 1) {
+export function box(name, material, w, h, d, x = 0, y = 0, z = 0, tile = material.userData.tile ?? 1) {
   const g = meterUVs(new THREE.BoxGeometry(w, h, d), tile);
   const m = new THREE.Mesh(g, material);
   m.name = name;
@@ -70,11 +89,11 @@ export function box(name, material, w, h, d, x = 0, y = 0, z = 0, tile = 1) {
 }
 
 // Box mesh positioned by its MIN corner → easier to reason about extents.
-export function boxFromMin(name, material, x0, y0, z0, x1, y1, z1, tile = 1) {
+export function boxFromMin(name, material, x0, y0, z0, x1, y1, z1, tile = material.userData.tile ?? 1) {
   return box(name, material, x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, tile);
 }
 
-export function cylinder(name, material, r, h, x = 0, y = 0, z = 0, segments = 12, tile = 1) {
+export function cylinder(name, material, r, h, x = 0, y = 0, z = 0, segments = 12, tile = material.userData.tile ?? 1) {
   const g = meterUVs(new THREE.CylinderGeometry(r, r, h, segments), tile);
   const m = new THREE.Mesh(g, material);
   m.name = name;
@@ -162,7 +181,7 @@ export function beam(name, material, p0, p1, w, h, hang = false) {
     b.addScaledVector(n, h / 2);
   }
   const g = inYZ ? new THREE.BoxGeometry(w, h, len) : new THREE.BoxGeometry(len, h, w);
-  const m = new THREE.Mesh(meterUVs(g), material);
+  const m = new THREE.Mesh(meterUVs(g, material.userData.tile ?? 1), material);
   m.name = name;
   m.position.copy(a).add(b).multiplyScalar(0.5);
   if (inYZ) m.rotation.x = Math.atan2(-d.y, d.z);
