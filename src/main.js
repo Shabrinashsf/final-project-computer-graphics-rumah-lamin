@@ -195,6 +195,7 @@ function params0() { return new URLSearchParams(location.search); }
 
 // ---------------------------------------------------------------- load
 const checkEl = $('check');
+let ready = false;         // nothing is drawn before the lights are set up and every shader is compiled (load())
 let needsRender = true;   // set by anything that changes the picture; the loop renders once and clears it
 let placeholderGroups = [];
 let lampLights = [];
@@ -205,6 +206,7 @@ let helpers = {};
 let highlightEntries = [];
 
 async function load() {
+  const t0 = performance.now();
   let asm;
   try {
     asm = await assemble();
@@ -217,6 +219,7 @@ async function load() {
     console.error(e);
     return;
   }
+  const tModels = performance.now() - t0;
   scene.add(asm.root);
   colliders = asm.colliders;
   lampLights = createLampLights(scene, asm.lamps);
@@ -240,7 +243,37 @@ async function load() {
   lampLine.className = 'dim';
   lampLine.id = 'lamp-info';
   checkEl.appendChild(lampLine);
-  applyOptions();
+  applyOptions();   // lamps, shadows and night are set BEFORE the first frame: changing them later recompiles every material
+  // Compile every shader now, in parallel (KHR_parallel_shader_compile), instead of during the first frames: with 8 shadow-casting
+  // lamps each material's program is large, and compiling them one by one inside the render loop froze the page for seconds.
+  const prep = document.createElement('div');
+  prep.className = 'dim'; prep.textContent = 'Preparing lights and shaders...';
+  checkEl.appendChild(prep);
+  const t1 = performance.now();
+  try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('shader precompile failed', e); }
+  // One hidden warm-up frame with frustum culling off: every mesh and texture is uploaded to the GPU and every static
+  // shadow map (the sun's and each lamp's six faces) is drawn NOW, behind the "Preparing" line, not when the visitor
+  // first turns towards a room or steps into the tilong in first person.
+  await new Promise((r) => requestAnimationFrame(r));   // let the HUD line paint first
+  const culled = [];
+  scene.traverse((o) => { if (o.isMesh) { culled.push([o, o.frustumCulled]); o.frustumCulled = false; } });
+  renderer.render(scene, camera);
+  renderer.getContext().finish();
+  for (const [o, f] of culled) o.frustumCulled = f;
+  const t2 = performance.now();
+  prep.remove();
+  ready = true;
+  needsRender = true;
+  // where the start-up time goes (shown in the HUD): loading the models, compiling the shaders, and the first frame
+  // (which draws the static shadow maps: every lamp's six faces and the sun's)
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const first = performance.now() - t2;
+    const el = document.createElement('div');
+    el.className = 'dim'; el.id = 'startup-info';
+    el.textContent = `Start-up: models ${(tModels / 1000).toFixed(1)} s, shaders + warm-up ${((t2 - t1) / 1000).toFixed(1)} s, first frame after ${(first / 1000).toFixed(1)} s`;
+    checkEl.appendChild(el);
+    console.info(el.textContent);
+  }));
 }
 
 function applyOptions() {
@@ -385,6 +418,7 @@ window.addEventListener('resize', () => {
 let last = performance.now();
 let lastRender = 0;
 renderer.setAnimationLoop((now) => {
+  if (!ready) return;
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   let draw = needsRender;

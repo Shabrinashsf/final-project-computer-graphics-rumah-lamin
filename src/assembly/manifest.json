@@ -43,6 +43,7 @@
     { "id": "lampu_usei_03", "component": "lampu", "attach": { "anchor": "anchor_gantung", "to": "tiang_penyangga_usei_03.anchor_lampu_*" } },
     { "id": "lampu_usei_04", "component": "lampu", "attach": { "anchor": "anchor_gantung", "to": "tiang_penyangga_usei_04.anchor_lampu_*" } },
     { "id": "lampu_atang", "component": "lampu", "attach": { "anchor": "anchor_gantung", "to": "rangka.anchor_lampu_atang" } },
+    { "id": "lampu_usei_tengah", "component": "lampu", "attach": { "anchor": "anchor_gantung", "to": "rangka.anchor_lampu_usei" } },
     { "id": "pagar", "component": "pagar", "attach": { "anchor": "anchor_base", "to": "lantai.anchor_pagar" } },
     { "id": "tangga_kiri", "component": "tangga", "attach": { "anchor": "anchor_top", "to": "lantai.anchor_tangga_kiri" } },
     { "id": "tangga_kanan", "component": "tangga", "attach": { "anchor": "anchor_top", "to": "lantai.anchor_tangga_kanan" } },

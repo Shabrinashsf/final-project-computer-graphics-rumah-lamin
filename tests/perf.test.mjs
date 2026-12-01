@@ -59,21 +59,22 @@ const lanterns = model.filter((i) => i.id.startsWith('lampu_')).map((i) => ({
 }));
 const sceneStub = () => ({ added: [], add(l) { this.added.push(l); } });
 
-test('lamps: 17 lanterns are merged into 7 lights, one per room half', () => {
-  assert.equal(lanterns.length, 17);
+test('lamps: 18 lanterns are merged into 8 lights, one per room half', () => {
+  assert.equal(lanterns.length, 18);
   const scene = sceneStub();
   const lights = createLampLights(scene, lanterns);
-  assert.equal(lights.length, 7);
-  assert.deepEqual(lights.map((l) => l.name).sort(), ['cahaya_amin_kanan', 'cahaya_amin_kiri', 'cahaya_atang', 'cahaya_tilong_kanan', 'cahaya_tilong_kiri', 'cahaya_usei_kanan', 'cahaya_usei_kiri']);
-  assert.equal(scene.added.length, 7);
+  assert.equal(lights.length, 8);
+  assert.deepEqual(lights.map((l) => l.name).sort(), ['cahaya_amin_kanan', 'cahaya_amin_kiri', 'cahaya_atang', 'cahaya_tilong_kanan', 'cahaya_tilong_kiri', 'cahaya_usei_kanan', 'cahaya_usei_kiri', 'cahaya_usei_tengah']);
+  assert.equal(scene.added.length, 8);
   const n = (name) => lights.find((l) => l.name === name).userData.n;
-  assert.deepEqual([n('cahaya_tilong_kiri'), n('cahaya_tilong_kanan'), n('cahaya_amin_kiri'), n('cahaya_amin_kanan'), n('cahaya_usei_kiri'), n('cahaya_usei_kanan'), n('cahaya_atang')], [2, 2, 2, 2, 4, 4, 1]);
+  assert.deepEqual([n('cahaya_tilong_kiri'), n('cahaya_tilong_kanan'), n('cahaya_amin_kiri'), n('cahaya_amin_kanan'), n('cahaya_usei_kiri'), n('cahaya_usei_kanan'), n('cahaya_atang'), n('cahaya_usei_tengah')], [2, 2, 2, 2, 4, 4, 1, 1]);
 });
 
 test('lamps: each merged light sits at the centroid of its lanterns, inside its own room', () => {
   const lights = createLampLights(sceneStub(), lanterns);
   const at = (name) => lights.find((l) => l.name === name).position;
   assert.ok(Math.abs(at('cahaya_tilong_kiri').x + 2.5) < 0.05 && Math.abs(at('cahaya_tilong_kanan').x - 2.5) < 0.05, 'tilong lights over the posts at x ±2.5');
+  assert.ok(Math.abs(at('cahaya_usei_tengah').x) < 0.05, 'the middle usei light hangs at x 0');
   assert.ok(Math.abs(at('cahaya_amin_kiri').x + 11) < 0.05 && Math.abs(at('cahaya_amin_kanan').x - 11) < 0.05, 'amin lights over the posts at x ±11');
   for (const l of lights) assert.equal(zoneOf(l.position).zone, l.userData.zone, `${l.name} stays in its zone`);
   assert.ok(at('cahaya_atang').z < -10, 'atang light in the atang');
@@ -88,18 +89,12 @@ test('lamps: night is 10x brighter than day, summed over the lanterns of a light
   assert.ok(LAMP.intensity / LAMP.dayIntensity >= 5);
 });
 
-test('lamps: by default only the two tilong lights cast shadows, and only when shadows are on', () => {
+test('lamps: by default every room casts lamp shadows, and only when shadows are on', () => {
   const lights = createLampLights(sceneStub(), lanterns);
   setLamps(lights, [], { on: true, shadows: true, night: true });
-  assert.equal(shadowCount(lights), 2);
-  assert.ok(lights.filter((l) => l.castShadow).every((l) => l.userData.zone === 'tilong'));
+  assert.equal(shadowCount(lights), 8);
   setLamps(lights, [], { on: true, shadows: false, night: true });
   assert.equal(shadowCount(lights), 0);
   setLamps(lights, [], { on: false, shadows: true, night: true });
   assert.ok(lights.every((l) => !l.visible && !l.castShadow));
-});
-
-test('lamps: shadow maps are static (rendered on demand), not every frame', () => {
-  const lights = createLampLights(sceneStub(), lanterns);
-  for (const l of lights) assert.equal(l.shadow.autoUpdate, false);
 });

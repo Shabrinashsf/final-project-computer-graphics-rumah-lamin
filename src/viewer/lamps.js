@@ -1,31 +1,31 @@
 // Hanging lantern lights. Every lampu instance carries an `anchor_cahaya` node at the centre of
 // its glowing core (the lantern itself always glows: emissive material). The real lights are
-// shared: in a forward renderer every point light costs every pixel, so the 17 lanterns are
-// merged into 7 lights, one per room half, each at the centroid of its lanterns with their
+// shared: in a forward renderer every point light costs every pixel, so the 18 lanterns are
+// merged into 8 lights, one per room half, each at the centroid of its lanterns with their
 // summed intensity:
 //
-//   tilong kiri / kanan   2 lanterns each (the posts at x ±2.5)   shadows
-//   amin kiri / kanan     2 lanterns each (the posts at x ±11)    shadows
-//   usei kiri / kanan     4 lanterns each                          no shadows (open air)
-//   atang                 1 lantern                                no shadows
+//   tilong kiri / kanan   2 lanterns each (the posts at x ±2.5)
+//   amin kiri / kanan     2 lanterns each (the posts at x ±11)
+//   usei kiri / kanan     4 lanterns each (the posts)
+//   usei tengah           1 lantern (under the raised middle tie beam)
+//   atang                 1 lantern
 //
-// A point-light shadow is six extra depth renders and, per pixel, five more texture reads, so only
-// the lights in `LAMP.shadowZones` cast shadows. The house does not move, so those shadow maps are
-// rendered once and again only when something changes (`refreshShadows`), not every frame.
+// A point-light shadow is six extra depth renders and, per pixel, five more texture reads, so the lights
+// that cast shadows are those of `LAMP.shadowZones` (all rooms by default). The house does not move, so
+// those shadow maps are rendered once and again only when something changes (`refreshShadows`), not every
+// frame; the governor (perf.js) turns lamp shadows off when the frames get slow.
 import { PointLight } from 'three';
 
 export const LAMP = {
   color: 0xffb35c,        // warm, oil-lamp-like
-  intensity: 60,          // candela per lantern at night (physically based, decay 2): a warm 40-60 W bulb
-  dayIntensity: 6,        // by day the lanterns only add a faint warm glow
+  intensity: 50,          // candela per lantern at night (physically based, decay 2): a warm lantern (60 was already bright with 8 lights; 85 and 120 too much)
+  dayIntensity: 5,       // by day the lanterns only add a faint warm glow
   distance: 12,           // m, a merged light fades to 0 here (the room half it serves)
   decay: 2,
   shadowMap: 512,
-  // Zones whose lights cast shadows (when "Lamp shadows" is on). Only the tilong: it is the main room, and its
-  // shadows also keep its light from leaking through the sekat into the amin. An amin light without shadows
-  // leaks only faintly onto the tilong floor (the tilong-facing wall faces point away from it, so they stay dark).
-  // All rooms: ?shadowzones=tilong,amin (about 20 % more frame time).
-  shadowZones: ['tilong'],
+  // Zones whose lights cast shadows (when "Lamp shadows" is on). All of them keep each room's light from leaking
+  // through the walls into the next. ?shadowzones=tilong,amin picks some (each shadow light costs frame time).
+  shadowZones: ['tilong', 'amin', 'atang', 'usei'],   // every room (the governor drops lamp shadows if the frames get slow)
   glow: 4,                // emissive strength of the lantern core when lit
   merge: true,            // false (?merge=0): one light per lantern, the old behaviour (for benchmark comparisons)
 };
@@ -34,7 +34,7 @@ export const LAMP = {
 export function zoneOf(p) {
   const side = p.x < 0 ? 'kiri' : 'kanan';
   if (p.z < -10) return { zone: 'atang', key: 'atang' };
-  if (p.z > 0) return { zone: 'usei', key: `usei_${side}` };
+  if (p.z > 0) return { zone: 'usei', key: Math.abs(p.x) < 1 ? 'usei_tengah' : `usei_${side}` };   // the lantern under the middle tie beam is its own light
   if (Math.abs(p.x) < 7) return { zone: 'tilong', key: `tilong_${side}` };
   return { zone: 'amin', key: `amin_${side}` };
 }
