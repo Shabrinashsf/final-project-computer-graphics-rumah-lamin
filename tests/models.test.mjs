@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Box3, Vector3 } from 'three';
 import { buildModels, loadManifest, MODEL_DIR, areaOf } from '../tools/build-models.mjs';
 import { readModel } from '../tools/lib/glb-reader.mjs';
 import { checkAssembly } from '../src/assembly/check.js';
@@ -13,8 +14,8 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'models-'));
 buildModels(tmp, manifest);
 
 const EXPECTED = {
-  eksterior: ['lantai', 'dinding_luar', 'pagar', 'tiang_usei', 'tangga_kiri', 'tangga_kanan'],
-  interior: ['dinding_dalam', 'tiang_dalam', 'rangka'],
+  eksterior: ['lantai', 'dinding_luar', 'pagar', 'tangga_kiri', 'tangga_kanan'],
+  interior: ['dinding_dalam', 'rangka', 'tiang_penyangga_dalam_01', 'tiang_penyangga_usei_01', 'tiang_penyangga_depan_01'],
   atap: ['atap', 'atap_atang', 'atap_usei_kiri', 'atap_usei_tengah', 'atap_usei_kanan'],
   props: ['tanah', 'patung_tangga_kiri_kiri', 'patung_tangga_kiri_kanan', 'patung_tangga_kanan_kiri', 'patung_tangga_kanan_kanan'],
 };
@@ -29,8 +30,10 @@ for (const area of Object.keys(EXPECTED)) {
     const ids = readModel(path.join(tmp, `${area}.glb`)).map((i) => i.id);
     for (const id of EXPECTED[area]) assert.ok(ids.includes(id), `${area} missing ${id}`);
     if (area === 'eksterior') {
-      assert.equal(ids.filter((i) => /^tiang_\d+$/.test(i)).length, 71);
-      assert.equal(ids.filter((i) => /^tiang_ukir_\d+$/.test(i)).length, 13);
+      assert.equal(ids.filter((i) => /^tiang_\d+$/.test(i)).length, 37);
+      for (const [side, n] of Object.entries({ depan: 13, belakang: 15, kiri: 4, kanan: 4 })) {
+        assert.equal(ids.filter((i) => new RegExp(`^tiang_${side}_\\d+$`).test(i)).length, n, `tiang_${side}`);
+      }
     }
   });
 
@@ -50,7 +53,7 @@ test('models: all areas together pass the assembly check', () => {
       instances.push({ id: i.id, component: i.id, matrix: i.matrix });
     }
   }
-  assert.equal(instances.length, 103);
+  assert.equal(instances.length, 123);
   const r = checkAssembly({ instances, parts, manifest });
   assert.deepEqual(r.groundErrors, []);
   assert.deepEqual(r.overlaps, []);
@@ -65,6 +68,32 @@ test('hotspots: every data/hotspot-<area>.json is valid', () => {
       assert.equal(typeof h.id, 'string');
       assert.equal(typeof h.title, 'string');
       assert.ok(Array.isArray(h.position) && h.position.length === 3 && h.position.every(Number.isFinite), `${h.id} position`);
+    }
+  }
+});
+
+test('models: usei front posts keep only the brackets along the railing; the corner posts only the inward one', () => {
+  const file = path.join(tmp, 'interior.glb');
+  const d = fs.readFileSync(file);
+  const json = JSON.parse(d.subarray(20, 20 + d.readUInt32LE(12)).toString('utf8'));
+  const siku = (id) => {
+    const top = json.scenes[0].nodes.map((i) => json.nodes[i]).find((n) => n.name === id);
+    assert.ok(top, `${id} missing`);
+    return top.children.map((c) => json.nodes[c].name).filter((n) => n.startsWith('tiang_penyangga_siku_')).map((n) => n.slice(-2)).sort();
+  };
+  assert.deepEqual(siku('tiang_penyangga_dalam_01'), ['nx', 'nz', 'px', 'pz']);
+  assert.deepEqual(siku('tiang_penyangga_usei_01'), ['nx', 'nz', 'px', 'pz']);
+  for (let n = 2; n <= 7; n++) assert.deepEqual(siku(`tiang_penyangga_depan_${String(n).padStart(2, '0')}`), ['nx', 'px']);
+  assert.deepEqual(siku('tiang_penyangga_depan_01'), ['px']);   // left end (x -15): only towards +x
+  assert.deepEqual(siku('tiang_penyangga_depan_08'), ['nx']);   // right end (x +15): only towards -x
+});
+
+test('models: no support post bracket sticks out past the house sides (x ±15)', () => {
+  for (const inst of readModel(path.join(tmp, 'interior.glb'))) {
+    if (!inst.id.startsWith('tiang_penyangga_')) continue;
+    for (const m of inst.meshes.filter((x) => x.name.startsWith('tiang_penyangga_siku_'))) {
+      const b = new Box3(new Vector3(...m.min), new Vector3(...m.max)).applyMatrix4(inst.matrix.clone().multiply(m.matrix));
+      assert.ok(b.min.x >= -15.01 && b.max.x <= 15.01, `${inst.id}/${m.name} x ${b.min.x}..${b.max.x}`);
     }
   }
 });

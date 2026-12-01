@@ -1,6 +1,6 @@
 // Loads the area models (public/model/<area>.glb). Every top-level node of a model is one
 // instance; its extras ({ component, placeholder }) end up in userData via GLTFLoader.
-import { Box3, Group, Matrix4 } from 'three';
+import { Box3, Group, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import manifest from '../assembly/manifest.json';
 
@@ -70,10 +70,56 @@ export async function assemble() {
       n.geometry.computeBoundingBox();
       colliders.push(new Box3().copy(n.geometry.boundingBox).applyMatrix4(n.matrixWorld));
     } else {
-      n.castShadow = true;
+      n.castShadow = n.userData.castShadow !== false; // a node may opt out (extras.castShadow = false)
       n.receiveShadow = true;
     }
   });
+  // lamp light points (anchor_cahaya of every lampu instance), read before instancing
+  const lamps = [];
+  root.traverse((n) => {
+    // GLTFLoader makes repeated node names unique (anchor_cahaya, anchor_cahaya_1, …): match the prefix
+    if (!/^anchor_cahaya(_\d+)?$/.test(n.name)) return;
+    let inst = n;
+    while (inst.parent && inst.parent.parent !== root) inst = inst.parent;
+    lamps.push({ id: inst.name, position: n.getWorldPosition(new Vector3()) });
+  });
+  const instanced = instanceRepeats(root);
+  const lampCores = [];
+  root.traverse((n) => { if (n.isMesh && n.name.startsWith('lampu_cahaya')) lampCores.push(n); });
 
-  return { manifest, root, instanceGroups, instances, solveErrors: [], parts, colliders, loadErrors };
+  return { manifest, root, instanceGroups, instances, solveErrors: [], parts, colliders, loadErrors, instanced, lamps, lampCores };
+}
+
+// GPU instancing: visible meshes that share one geometry and material (deck pillars, support posts,
+// their brackets, …) are replaced by a single InstancedMesh, one draw call instead of one per copy.
+// Placeholder instances stay separate so they can still be hidden and highlighted per instance.
+const MIN_COPIES = 3;
+function instanceRepeats(root) {
+  root.updateMatrixWorld(true);
+  const groups = new Map();
+  root.traverse((n) => {
+    if (!n.isMesh || n.isInstancedMesh || n.name.startsWith('col_') || !n.visible) return;
+    for (let p = n; p; p = p.parent) if (p.userData?.placeholder) return;
+    const mat = Array.isArray(n.material) ? n.material.map((m) => m.uuid).join(',') : n.material.uuid;
+    const key = `${n.geometry.uuid}|${mat}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(n);
+  });
+  let replaced = 0, drawn = 0;
+  for (const list of groups.values()) {
+    if (list.length < MIN_COPIES) continue;
+    const im = new InstancedMesh(list[0].geometry, list[0].material, list.length);
+    list.forEach((m, i) => im.setMatrixAt(i, m.matrixWorld));
+    im.instanceMatrix.needsUpdate = true;
+    im.name = `${list[0].name} x${list.length}`;
+    im.castShadow = list[0].castShadow;
+    im.receiveShadow = list[0].receiveShadow;
+    im.computeBoundingBox();
+    im.computeBoundingSphere();
+    for (const m of list) m.removeFromParent();
+    root.add(im);
+    replaced += list.length;
+    drawn++;
+  }
+  return { replaced, drawn };
 }

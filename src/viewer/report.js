@@ -20,6 +20,7 @@ export function runCheck(asm, el) {
   const ok = report.ok && !solveErrors.length && !loadErrors.length;
   line(el, ok ? 'Assembly check: PASS' : 'Assembly check: FAIL', ok ? 'pass' : 'fail');
   line(el, `${instances.length} instances, ${report.overlaps.length} overlaps, ${report.groundErrors.length} ground errors`, 'dim');
+  if (asm.instanced) line(el, `GPU instancing: ${asm.instanced.replaced} meshes drawn in ${asm.instanced.drawn} draw calls`, 'dim');
 
   if (loadErrors.length) {
     line(el, 'Load errors:', 'err');

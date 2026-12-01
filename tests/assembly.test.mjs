@@ -44,13 +44,12 @@ const REQUIRED = {
   tiang_ukir: { anchor_ground: [0, 0, 0], anchor_top: [0, 1.6, 0] },
   dinding_luar: { anchor_base: [0, 0, 0], anchor_rangka: [0, 3.0, 0] },
   dinding_dalam: { anchor_base: [0, 0, 0] },
-  tiang_dalam: { anchor_base: [0, 0, 0] },
+  tiang_penyangga: { anchor_base: [0, 0, 0], anchor_top: [0, 3.0, 0] },
   rangka: {
     anchor_base: [0, 0, 0], anchor_atap: [0, 0.2, 0], anchor_atap_atang: [0, 0.2, -12.5],
     anchor_atap_usei_kiri: [-11.425, 0.2, 0.1], anchor_atap_usei_tengah: [0, 0.7, 0.1], anchor_atap_usei_kanan: [11.425, 0.2, 0.1],
   },
   pagar: { anchor_base: [0, 0, 0] },
-  tiang_usei: { anchor_base: [0, 0, 0] },
   tangga: {
     anchor_top: [0, 0, 0], anchor_ground: [0, -1.8, 2.28],
     anchor_patung_kiri: [-1.8, -1.8, 1.9], anchor_patung_kanan: [1.8, -1.8, 1.9],
@@ -75,40 +74,67 @@ for (const [comp, anchors] of Object.entries(REQUIRED)) {
   });
 }
 
-test('contract: lantai has 84 pillar anchors (13 x 6 main grid + 3 x 2 atang) at y = -0.2', () => {
+test('contract: lantai has 73 pillar anchors (13 x 5 main grid + 3 x 2 atang + 2 under the amin posts) at y = -0.2', () => {
   const isPillar = (n) => n.startsWith('anchor_tiang_') || n.startsWith('anchor_ukir_');
-  const pillars = Object.entries(parts.lantai.anchors).filter(([n]) => isPillar(n)).map(([, m]) => pos(m));
-  assert.equal(pillars.length, 84);
-  for (const p of pillars) near(p.y, -0.2, 'pillar anchor y');
+  const all = Object.entries(parts.lantai.anchors).filter(([n]) => isPillar(n)).map(([, m]) => pos(m));
+  assert.equal(all.length, 73);
+  for (const p of all) near(p.y, -0.2, 'pillar anchor y');
+  const amin = all.filter((p) => Math.abs(Math.abs(p.x) - 11) < EPS);
+  assert.equal(amin.length, 2, 'one extra pillar under each amin post');
+  for (const p of amin) near(p.z, -5, 'amin pillar z');
+  const pillars = all.filter((p) => Math.abs(Math.abs(p.x) - 11) > EPS);
   const main = pillars.filter((p) => p.z >= -10 - EPS);
-  assert.equal(main.length, 78);
+  assert.equal(main.length, 65);
   assert.equal(new Set(main.map((p) => p.x.toFixed(2))).size, 13);
-  assert.deepEqual([...new Set(main.map((p) => p.z.toFixed(2)))].map(Number).sort((a, b) => a - b), [-10, -5, 0, 2.5, 5, 6.7]);
+  assert.deepEqual([...new Set(main.map((p) => p.z.toFixed(2)))].map(Number).sort((a, b) => a - b), [-10, -5, 0, 3.35, 6.7], 'usei rows 0, 3.35, 6.7 (evenly spaced)');
   const atang = pillars.filter((p) => p.z < -10 - EPS);
   assert.deepEqual([...new Set(atang.map((p) => p.x.toFixed(2)))].map(Number).sort((a, b) => a - b), [-2.5, 0, 2.5]);
   assert.deepEqual([...new Set(atang.map((p) => p.z.toFixed(2)))].map(Number).sort((a, b) => a - b), [-15, -12.5]);
 });
 
-test('contract: the front row (z 6.7) is carved (anchor_ukir_*), every other pillar is plain', () => {
-  for (const [n, m] of Object.entries(parts.lantai.anchors)) {
-    if (n.startsWith('anchor_ukir_')) near(pos(m).z, 6.7, `${n} z`);
-    if (n.startsWith('anchor_tiang_')) assert.ok(pos(m).z < 6.7 - EPS, `${n} is on the front row`);
+test('contract: edge pillars are carved figures per side (anchor_ukir_<side>_NN), inside pillars plain (anchor_tiang_NN)', () => {
+  const byName = (re) => Object.entries(parts.lantai.anchors).filter(([n]) => re.test(n)).map(([n, m]) => ({ n, p: pos(m) }));
+  const depan = byName(/^anchor_ukir_depan_/), belakang = byName(/^anchor_ukir_belakang_/);
+  const kiri = byName(/^anchor_ukir_kiri_/), kanan = byName(/^anchor_ukir_kanan_/), polos = byName(/^anchor_tiang_/);
+  assert.deepEqual([depan.length, belakang.length, kiri.length, kanan.length, polos.length], [13, 15, 4, 4, 37]);
+  for (const { n, p } of depan) near(p.z, 6.7, `${n} z`);
+  for (const { n, p } of belakang) assert.ok(near2(p.z, -10) || near2(p.z, -15), `${n} not on a back row (z ${p.z})`);
+  for (const { n, p } of belakang) assert.ok(!(near2(p.z, -10) && near2(p.x, 0)), `${n} stands under the atang doorway`);
+  for (const { n, p } of kiri) assert.ok(near2(p.x, -15) || (near2(p.x, -2.5) && p.z < -10), `${n} not on a left side (x ${p.x})`);
+  for (const { n, p } of kanan) assert.ok(near2(p.x, 15) || (near2(p.x, 2.5) && p.z < -10), `${n} not on a right side (x ${p.x})`);
+  // no plain pillar on the outline of the deck
+  for (const { n, p } of polos) {
+    const onEdge = near2(p.z, 6.7) || near2(p.x, -15) || near2(p.x, 15) || (near2(p.z, -10) && !near2(p.x, 0)) || near2(p.z, -15) || ((near2(p.x, -2.5) || near2(p.x, 2.5)) && p.z < -10);
+    assert.ok(!onEdge, `${n} (${p.x}, ${p.z}) is on the outline but plain`);
   }
-  assert.equal(Object.keys(parts.lantai.anchors).filter((n) => n.startsWith('anchor_ukir_')).length, 13);
+});
+const near2 = (a, b) => Math.abs(a - b) < 1e-6;
+
+test('world: each carved pillar faces out of its side of the house (front +z, back -z, left -x, right +x)', () => {
+  const want = { tiang_depan: [0, 0, 1], tiang_belakang: [0, 0, -1], tiang_kiri: [-1, 0, 0], tiang_kanan: [1, 0, 0] };
+  for (const inst of solved.instances.filter((i) => i.component === 'tiang_ukir')) {
+    const side = inst.id.replace(/_\d+$/, '');
+    const f = new Vector3(0, 0, 1).transformDirection(inst.matrix);   // the figure's face is local +z
+    const w = want[side];
+    assert.ok(w, `unexpected carved pillar id ${inst.id}`);
+    assert.ok(f.distanceTo(new Vector3(...w)) < 1e-6, `${inst.id} faces (${f.x.toFixed(2)}, ${f.z.toFixed(2)}), expected ${w}`);
+  }
 });
 
 test('contract: walkable components have col_ colliders', () => {
-  for (const comp of ['tanah', 'lantai', 'tiang', 'tiang_ukir', 'dinding_luar', 'dinding_dalam', 'tiang_dalam', 'pagar', 'tiang_usei', 'tangga']) {
+  for (const comp of ['tanah', 'lantai', 'tiang', 'tiang_ukir', 'dinding_luar', 'dinding_dalam', 'tiang_penyangga', 'pagar', 'tangga']) {
     assert.ok(parts[comp].meshes.some((m) => m.name.startsWith('col_')), `${comp} has no col_ mesh`);
   }
 });
 
 // ---- Assembly ----
-test('assembly: solves 103 instances (15 + 84 pillars + 4 statues) without errors', () => {
+test('assembly: solves 123 instances (13 + 73 pillars + 16 support posts + 17 lamps + 4 statues) without errors', () => {
   assert.deepEqual(solved.errors, []);
-  assert.equal(solved.instances.length, 103);
-  assert.equal(solved.instances.filter((i) => i.component === 'tiang').length, 71);
-  assert.equal(solved.instances.filter((i) => i.component === 'tiang_ukir').length, 13);
+  assert.equal(solved.instances.length, 123);
+  assert.equal(solved.instances.filter((i) => i.component === 'lampu').length, 17);
+  assert.equal(solved.instances.filter((i) => i.component === 'tiang_penyangga').length, 16);
+  assert.equal(solved.instances.filter((i) => i.component === 'tiang').length, 37, 'plain pillars inside');
+  assert.equal(solved.instances.filter((i) => i.component === 'tiang_ukir').length, 36, 'carved figures on the outline');
 });
 
 test('assembly: check passes (ground contact + no overlaps > 1 cm)', () => {
@@ -148,14 +174,16 @@ test('world: inner walls (dinding_dalam) stand at x = ±7, inside the outer wall
   assert.ok(b.min.z >= -9.94 - EPS && b.max.z <= -0.06 + EPS, `inner wall z ${b.min.z}..${b.max.z}`);
 });
 
-test('world: usei railing stays low on the deck edge; round usei posts reach the frame', () => {
+test('world: usei railing stays low on the deck edge; the front support posts reach the frame', () => {
   const b = bounds('pagar');
   near(b.min.y, 1.8, 'pagar base');
-  assert.ok(b.max.y <= 1.8 + 1.15, `railing too high: ${b.max.y}`);
+  near(b.max.y, 1.8 + 1.3 + 0.06, 'railing (1.3 m, +20 %) with its post caps');
   assert.ok(b.max.z <= 7.0 + EPS, `pagar front ${b.max.z}`);
-  const t = bounds('tiang_usei');
-  near(t.min.y, 1.8, 'usei posts on the deck'); near(t.max.y, 4.8, 'usei posts reach the frame');
-  assert.ok(t.max.z <= 7.0 + EPS && t.min.z >= 6.5, `usei posts z ${t.min.z}..${t.max.z}`);
+  for (const p of solved.instances.filter((i) => i.id.startsWith('tiang_penyangga_depan_'))) {
+    const t = bounds(p.id, 'tiang_penyangga_batang');
+    near(t.min.y, 1.8 + 1.19, `${p.id} shaft rises out of its carved foot`); near(t.max.y, 4.8, `${p.id} reaches the frame`);
+    near((t.min.z + t.max.z) / 2, 6.7, `${p.id} on the usei post line`);
+  }
 });
 
 test('world: each stair runs from deck top (1.8) at z 7 down to the ground', () => {
@@ -176,11 +204,26 @@ test('world: each stair runs from deck top (1.8) at z 7 down to the ground', () 
 });
 
 test('world: roof frame sits on the wall tops and the interior posts carry it', () => {
-  const r = bounds('rangka');
+  const r = bounds('rangka', 'rangka_');   // frame members only (not the atang lamp cord)
   near(r.min.y, 4.8, 'frame base');
   assert.ok(r.max.y <= 8.0 + EPS, `frame above main roof apex: ${r.max.y}`);
-  const t = bounds('tiang_dalam', 'tiang_dalam_');
-  near(t.min.y, 1.8, 'posts on the floor'); near(t.max.y, 4.8, 'posts reach the tie beams');
+});
+
+test('world: one support post asset: 2 in the tilong, 1 in each amin, 4 + 8 in the usei, each on a deck pillar', () => {
+  const posts = solved.instances.filter((i) => i.component === 'tiang_penyangga');
+  const xs = (prefix) => posts.filter((i) => i.id.startsWith(prefix)).map((i) => +pos(i.matrix).x.toFixed(2)).sort((a, b) => a - b);
+  assert.deepEqual(xs('tiang_penyangga_dalam_'), [-11, -2.5, 2.5, 11]);
+  assert.deepEqual(xs('tiang_penyangga_usei_'), [-12.5, -5, 5, 12.5]);
+  assert.deepEqual(xs('tiang_penyangga_depan_'), [-15, -12.5, -7.5, -2.5, 2.5, 7.5, 12.5, 15]);
+  const pillars = solved.instances.filter((i) => i.component === 'tiang' || i.component === 'tiang_ukir').map((i) => pos(i.matrix));
+  for (const p of posts) {
+    const b = bounds(p.id);
+    near(b.min.y, 1.8, `${p.id} on the floor`); near(b.max.y, 4.8, `${p.id} reaches the tie beams`);
+    const at = pos(p.matrix);
+    const zone = p.id.includes('_depan_') ? [6.6, 6.8] : p.id.includes('_usei_') ? [0.1, 6.6] : [-9.9, -0.1];
+    assert.ok(at.z > zone[0] && at.z < zone[1] && Math.abs(at.x) <= 15 + EPS, `${p.id} outside its room: ${at.x}, ${at.z}`);
+    assert.ok(pillars.some((q) => Math.hypot(q.x - at.x, q.z - at.z) < 1e-3), `${p.id} not over a deck pillar`);
+  }
 });
 
 test('world: roofs start at their supports; usei roofs are "_ - _"', () => {
@@ -241,12 +284,12 @@ test('walk: back opening (x 0) leads into the atang annex', () => {
 });
 
 test('walk: front wall blocks at the pamen matai window (x 0, sill 0.6 m)', () => {
-  const { s } = walk({ x: 0, y: 1.8, z: 4 }, { forward: 1 }, 2);
+  const { s } = walk({ x: 0, y: 1.8, z: 2 }, { forward: 1 }, 2);
   near(s.position.z, 0.06 + 0.3, 'stopped at front wall');
 });
 
 test('walk: front wall blocks where there is no door', () => {
-  const { s } = walk({ x: -10, y: 1.8, z: 4 }, { forward: 1 }, 2);
+  const { s } = walk({ x: -10, y: 1.8, z: 2 }, { forward: 1 }, 2);
   near(s.position.z, 0.06 + 0.3, 'stopped at front wall');
 });
 
@@ -275,12 +318,16 @@ const colliderBoxes = (id, prefix) => {
     .map((m) => ({ name: m.name, box: new Box3(new Vector3(...m.min), new Vector3(...m.max)).applyMatrix4(inst.matrix.clone().multiply(m.matrix)) }));
 };
 
+const frontPosts = () => solved.instances
+  .filter((i) => i.id.startsWith('tiang_penyangga_depan_'))
+  .flatMap((i) => colliderBoxes(i.id, 'col_tiang_penyangga').map((c) => ({ name: i.id, box: c.box })));
+
 test('joint: front railing stands on the deck, on the usei post line (z 6.7), between the posts', () => {
   const b = bounds('pagar', 'pagar_kayu');
   near(b.min.y, 1.8, 'railing on the deck (no gap)');
   near((b.min.z + b.max.z) / 2, 6.7, 'railing centred on the usei post line');
   const rails = colliderBoxes('pagar', 'col_pagar_');
-  const posts = colliderBoxes('tiang_usei', 'col_tiang_usei_').map((p) => p.box);
+  const posts = frontPosts().map((p) => p.box);
   for (const { name, box } of rails) {
     for (const end of [box.min.x, box.max.x]) {
       const touchesPost = posts.some((p) => Math.abs(end - p.min.x) < 0.01 || Math.abs(end - p.max.x) < 0.01);
@@ -295,7 +342,7 @@ test('joint: side railings run from the front wall to the corner post on x = ±1
     const b = bounds('pagar', `pagar_sisi_${tag}_kayu`);
     near((b.min.x + b.max.x) / 2, x, `${tag} side railing x`);
     near(b.min.z, 0.1, `${tag} side railing starts at the front wall face`);
-    near(b.max.z, 6.7 - 0.12, `${tag} side railing ends at the corner usei post`);
+    near(b.max.z, 6.7 - 0.11, `${tag} side railing ends at the corner usei post`);
     near(b.min.y, 1.8, `${tag} side railing on the deck`);
   }
 });
@@ -310,7 +357,7 @@ test('joint: each stair handrail starts in a newel post of the railing and ends 
     }
     const w = bounds(id, 'tangga_kayu');
     assert.ok(w.min.z <= 6.7 + 0.05, `${id}: handrail does not reach the newel (min z ${w.min.z})`);
-    assert.ok(w.max.y <= 1.8 + 1.14 + EPS, `${id}: handrail above the newel top (${w.max.y})`);
+    assert.ok(w.max.y <= 1.8 + 1.36 + EPS, `${id}: handrail above the newel top (${w.max.y})`);
     assert.ok(w.min.y >= -0.25, `${id}: stair logs dug in deeper than 0.25 m (${w.min.y})`); // log feet are set into the ground
   }
 });
@@ -331,7 +378,7 @@ test('joint: every usei post stands over a deck pillar, and every pillar stays u
   const centre = (b) => [(b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2];
   const pillarIds = solved.instances.filter((i) => i.component === 'tiang' || i.component === 'tiang_ukir').map((i) => i.id);
   const pillars = pillarIds.map((id) => pos(byId[id].matrix));
-  for (const { name, box } of colliderBoxes('tiang_usei', 'col_tiang_usei_')) {
+  for (const { name, box } of frontPosts()) {
     const [x, z] = centre(box);
     const d = Math.min(...pillars.map((p) => Math.hypot(p.x - x, p.z - z)));
     assert.ok(d < 1e-3, `${name} at (${x}, ${z}) is ${d.toFixed(3)} m off the nearest pillar`);
@@ -344,4 +391,103 @@ test('joint: every usei post stands over a deck pillar, and every pillar stays u
     assert.ok(b.min.x >= deck.min.x - EPS && b.max.x <= deck.max.x + EPS && b.max.z <= deck.max.z + EPS,
       `${id} sticks out past the deck edge (x ${b.min.x.toFixed(3)}..${b.max.x.toFixed(3)}, z max ${b.max.z.toFixed(3)})`);
   }
+});
+
+test('walk: the usei support posts block the player (middle row, z 3.35)', () => {
+  const { s } = walk({ x: -5, y: 1.8, z: 5 }, { forward: 1 }, 2);
+  near(s.position.z, 3.35 + 0.27 + 0.3, 'stopped at the umpak of the usei post');
+});
+
+test('world: the support post has a curved bracket on each of its four sides, under the beams', () => {
+  const dirs = { px: [0, 1], nx: [0, -1], pz: [2, 1], nz: [2, -1] };
+  for (const [tag, [k, sign]] of Object.entries(dirs)) {
+    const m = parts.tiang_penyangga.meshes.find((x) => x.name === `tiang_penyangga_siku_${tag}`);
+    assert.ok(m, `no bracket ${tag}`);
+    const b = new Box3(new Vector3(...m.min), new Vector3(...m.max)).applyMatrix4(m.matrix);
+    const lo = b.min.toArray(), hi = b.max.toArray();
+    const out = sign > 0 ? hi[k] : -lo[k];
+    assert.ok(out >= 0.77 && out <= 0.79, `bracket ${tag} reaches ${out}`);
+    assert.ok(hi[1] <= 3.0 + EPS && lo[1] >= 3.0 - 1.0, `bracket ${tag} y ${lo[1]}..${hi[1]}`);
+  }
+  const base = parts.tiang_penyangga.meshes.find((x) => x.name === 'tiang_penyangga_umpak');
+  assert.ok(base.max[1] <= 0.42 + 0.01 && base.max[0] <= 0.271, `umpak ${base.max}`);
+  const kaki = parts.tiang_penyangga.meshes.find((x) => x.name === 'tiang_penyangga_kaki');
+  assert.ok(kaki.max[1] <= 1.2 + 0.01 && kaki.min[1] >= 0.41, `carved foot y ${kaki.min[1]}..${kaki.max[1]}`);
+});
+
+// ---- Hanging lamps (lampu): left and right bracket tips of the 4-bracket posts, and the atang ----
+test('lamps: one under each left/right bracket tip of the tilong, dalam amin and middle usei posts', () => {
+  const lamps = solved.instances.filter((i) => i.component === 'lampu');
+  const onPosts = lamps.filter((l) => l.id !== 'lampu_atang');
+  assert.equal(onPosts.length, 16);
+  for (const l of onPosts) {
+    const [, group, n, side] = l.id.match(/^lampu_(dalam|usei)_(\d+)_(px|nx)$/) ?? [];
+    assert.ok(group, `unexpected lamp id ${l.id}`);
+    const post = byId[`tiang_penyangga_${group}_${n}`];
+    const hook = pos(post.matrix.clone().multiply(parts.tiang_penyangga.anchors[`anchor_lampu_${side}`]));
+    const at = pos(l.matrix);
+    assert.ok(at.distanceTo(hook) < 1e-4, `${l.id} not on its bracket tip`);
+    near(at.y, 4.8 - 0.26, `${l.id} hook height`);
+    const b = bounds(l.id);
+    assert.ok(b.min.y >= 1.8 + 2.0, `${l.id}: less than 2 m headroom (${(b.min.y - 1.8).toFixed(2)} m)`);
+  }
+  assert.ok(!lamps.some((l) => l.id.includes('depan')), 'no lamps on the usei front row');
+});
+
+test('lamps: the atang lamp hangs from the middle atang tie beam at the same height', () => {
+  const l = byId.lampu_atang;
+  const at = pos(l.matrix);
+  near(at.x, 0, 'atang lamp x'); near(at.z, -12.5, 'atang lamp z'); near(at.y, 4.8 - 0.26, 'atang lamp hook height');
+  const cord = bounds('rangka', 'tali_lampu_atang');
+  near(cord.max.y, 4.8, 'cord hangs from the tie beam'); near(cord.min.y, 4.8 - 0.26, 'cord ends at the hook');
+});
+
+// ---- Railing motif (resource/models-raw/exterior/pagar-motif.glb, traced by tools/lib/motif-trace.mjs) ----
+import { traceMotif } from '../tools/lib/motif-trace.mjs';
+const motifSrc = traceMotif(new URL('../resource/models-raw/exterior/pagar-motif.glb', import.meta.url).pathname);
+
+test('motif: the traced tile keeps its four colours, the proportions and a light triangle count', () => {
+  assert.deepEqual(motifSrc.parts.map((p) => p.name).sort(), ['abu', 'emas', 'hijau', 'merah']);
+  assert.ok(Math.abs(motifSrc.width - 1.0) < 0.02 && Math.abs(motifSrc.height - 1.0) < 0.02, `${motifSrc.width} x ${motifSrc.height}`);
+  assert.ok(motifSrc.tris > 1500 && motifSrc.tris < 8000, `${motifSrc.tris} triangles (the source has 194 861)`);
+  for (const p of motifSrc.parts) {
+    p.geometry.computeBoundingBox();
+    assert.ok(p.geometry.boundingBox.min.y >= -1e-6 && p.geometry.boundingBox.max.y <= motifSrc.height + 1e-3, `${p.name} within the tile height`);
+    assert.ok(p.geometry.boundingBox.max.z <= motifSrc.depth + 1e-6 && p.geometry.boundingBox.min.z >= -1e-6, `${p.name} within the tile depth`);
+  }
+  const abu = motifSrc.parts.find((p) => p.name === 'abu');
+  abu.geometry.computeBoundingBox();
+  assert.ok(abu.geometry.boundingBox.max.x - abu.geometry.boundingBox.min.x > 0.95, 'the grey frame runs round the whole tile');
+});
+
+test('motif: the railing is a solid wall with 64 motif tiles stuck on it, on both faces (32 per face)', () => {
+  const groups = new Map();
+  for (const m of parts.pagar.meshes.filter((x) => x.name.startsWith('motif_'))) {
+    const k = [m.matrix.elements[12].toFixed(3), m.matrix.elements[14].toFixed(3)].join(',');
+    (groups.get(k) ?? groups.set(k, []).get(k)).push(m);
+  }
+  assert.equal(groups.size, 64, 'one position per tile');
+  for (const list of groups.values()) assert.equal(list.length, 4, 'four colours per tile');
+  const inst = byId.pagar;
+  for (const m of parts.pagar.meshes.filter((x) => x.name === 'motif_emas')) {
+    const b = new Box3(new Vector3(...m.min), new Vector3(...m.max)).applyMatrix4(inst.matrix.clone().multiply(m.matrix));
+    assert.ok(b.min.y >= 1.8 + 0.09 && b.max.y <= 1.8 + 1.21, `tile y ${b.min.y - 1.8}..${b.max.y - 1.8} (wall 0.1 … 1.2)`);
+  }
+  // the wall behind the tiles: one board per run, 0.04 thick, 0.1 … 1.2
+  const walls = parts.pagar.meshes.filter((m) => m.name === 'pagar_kayu' || m.name.startsWith('pagar_sisi_'));
+  assert.ok(walls.length >= 3, 'wood meshes of the railing exist');
+});
+
+test('motif: tiles stand on the two faces of the railing wall: front line z 6.7 ± 0.02, sides x = ±15 ± 0.02', () => {
+  const near = (a, b) => Math.abs(a - b) < 0.012;
+  let outer = 0, inner = 0;
+  for (const m of parts.pagar.meshes.filter((x) => x.name === 'motif_merah')) {
+    const b = new Box3(new Vector3(...m.min), new Vector3(...m.max)).applyMatrix4(byId.pagar.matrix.clone().multiply(m.matrix));
+    // the tile is 2.2 cm thick and starts on a wall face: its far side is 4.2 cm from the wall's mid-plane
+    const faceZ = near(b.max.z, 6.7 + 0.02 + 0.0222) ? 1 : near(b.min.z, 6.7 - 0.02 - 0.0222) ? -1 : 0;
+    const faceX = [-15, 15].map((x) => (near(b.max.x, x + 0.02 + 0.0222) ? 1 : near(b.min.x, x - 0.02 - 0.0222) ? -1 : 0)).find((v) => v) ?? 0;
+    assert.ok(faceZ || faceX, `tile at (${b.min.x.toFixed(3)}..${b.max.x.toFixed(3)}, ${b.min.z.toFixed(3)}..${b.max.z.toFixed(3)}) is not on a wall face`);
+    (faceZ + faceX > 0 ? outer++ : inner++);
+  }
+  assert.equal(outer, inner, 'as many tiles on each face');
 });

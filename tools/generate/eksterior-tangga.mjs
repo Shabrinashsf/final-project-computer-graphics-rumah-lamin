@@ -9,15 +9,15 @@
 //            col_step_i  x ±0.65, y -1.8 … -0.18·i, z (i-1)·run … i·run
 //            col_rail_l / col_rail_r  x ∓(0.69 … 0.77), y -1.8 … 0.9, z 0 … 2.28
 //   extents  visible geometry within x ±0.85 (deck pillars stand 1.25 m to each side); the
-//            handrails start at the usei railing's newel posts (stair-local z -0.3, 1.08 up)
+//            handrails start at the usei railing's newel posts (stair-local z -0.3, 1.3 up)
 import * as THREE from 'three';
 import { MAT, boxFromMin, cylinder, collider, anchor, merge, group } from '../lib/geom.mjs';
 
 export const STEP = { n: 9, rise: 0.18, run: 2.28 / 9, halfW: 0.65 };
 export const RAIL_X = 0.73; // handrail centre line (the usei railing's newel posts stand on it too)
 // Top of the handrail: it runs into the newel post of the usei railing (pagar), which stands on
-// the usei post line (world z 6.7 = stair-local z -0.3) with its top rail at 1.08 above the deck.
-export const NEWEL = { z: -0.3, railTop: 1.08 };
+// the usei post line (world z 6.7 = stair-local z -0.3) with its top rail at 1.3 above the deck.
+export const NEWEL = { z: -0.3, railTop: 1.3 };   // usei railing height (was 1.08, +20 % rounded to 1.3)
 
 function colliders() {
   const { n, rise, run, halfW } = STEP;
@@ -61,19 +61,19 @@ export function tangga() {
   const railY = (z) => top[1] + (foot[1] - top[1]) * (z - top[0]) / (foot[0] - top[0]);
   for (const s of [-1, 1]) {
     const x = s * RAIL_X;
-    wood.push(pole('log', MAT.kayuGelap, LOG.r, [s * LOG.x, lineY(-0.1) + LOG.dy, -0.1], [s * LOG.x, lineY(n * run) + LOG.dy, n * run], 12));
+    wood.push(pole('log', MAT.kayuTiang, LOG.r, [s * LOG.x, lineY(-0.1) + LOG.dy, -0.1], [s * LOG.x, lineY(n * run) + LOG.dy, n * run], 12));
     // posts at steps 4 and 7: from the log axis (lapped onto the log's outer side) up to the rail
     for (const i of [4, 7]) {
       const z = (i - 0.5) * run;
-      wood.push(pole('post', MAT.kayuGelap, 0.045, [x, lineY(z) + LOG.dy, z], [x, railY(z) + 0.03, z], 8));
+      wood.push(pole('post', MAT.kayuTiang, 0.045, [x, lineY(z) + LOG.dy, z], [x, railY(z) + 0.03, z], 8));
     }
     // foot post on the ground, and the handrail from the newel to the foot post
-    wood.push(pole('post_kaki', MAT.kayuGelap, 0.055, [x, -1.8, zFoot], [x, foot[1] + 0.05, zFoot], 8));
-    wood.push(pole('rail', MAT.kayuGelap, 0.04, [x, top[1], top[0]], [x, foot[1], foot[0]], 8));
+    wood.push(pole('post_kaki', MAT.kayuTiang, 0.055, [x, -1.8, zFoot], [x, foot[1] + 0.05, zFoot], 8));
+    wood.push(pole('rail', MAT.kayuTiang, 0.04, [x, top[1], top[0]], [x, foot[1], foot[0]], 8));
   }
   for (let i = 1; i <= n; i++) {
     const t = -rise * i, z0 = (i - 1) * run, z1 = i * run;
-    treads.push(boxFromMin(`tread_${i}`, MAT.kayuUlin, -halfW, t - 0.08, z0, halfW, t, z1));
+    treads.push(boxFromMin(`tread_${i}`, MAT.kayuLantai, -halfW, t - 0.08, z0, halfW, t, z1));
   }
   return group('tangga', merge('tangga_treads', treads), merge('tangga_kayu', wood), colliders(), anchors());
 }

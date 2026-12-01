@@ -1,28 +1,38 @@
 // Generates the exterior parts that follow the front layout of the reference Lamin:
 // lantai (deck), tiang / tiang_ukir (deck pillars, see eksterior-tiang.mjs), dinding_luar (outer
-// walls), pagar (usei railing), tiang_usei (usei posts) and tangga (stairs, see eksterior-tangga.mjs).
+// walls), pagar (usei railing) and tangga (stairs, see eksterior-tangga.mjs).
 // Run: npm run gen:eksterior   (then npm run build:models)
 //
 // Layout (world, deck top y 1.8): main body x ±15, z -10..0; atang x ±2.5, z -15..-10;
 // usei (veranda) z 0..7; two stairs at x = ±6.25, in front of the two doors.
 import path from 'node:path';
-import { MAT, boxFromMin, cylinder, collider, anchor, merge, group } from '../lib/geom.mjs';
+import * as THREE from 'three';
+import { traceMotif } from '../lib/motif-trace.mjs';
+import { MAT, boxFromMin, collider, anchor, merge, group } from '../lib/geom.mjs';
 import { wall } from '../lib/walls.mjs';
 import { writeGLB } from '../lib/glb-writer.mjs';
 import { tiang, tiangUkir } from './eksterior-tiang.mjs';
 import { tangga, RAIL_X as STAIR_RAIL_X, NEWEL } from './eksterior-tangga.mjs';
+import { PENYANGGA } from './tiang-penyangga.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../../parts/eksterior');
 const f2 = (n) => String(n).padStart(2, '0');
 
 // Floor plan (docs/design/denah-rumah-lamin.png): stairs at the two front corners, doors into the
-// dalam amin at x = ±6.25, one pamen matai window in the middle of the front wall.
+// dalam amin at x = ±6.25. The middle of the front wall (facing the usei) is closed: no window.
 export const STAIR_X = 13.75;      // stairs at the front corners, midway between deck pillars
 export const DOOR_X = 6.25;
-const FRONT_ROW_Z = 6.7;           // front pillar row = usei post line (deck-local z 7 + USEI_POST.z)        // front doors, at the edges of the dalam amin
+const FRONT_ROW_Z = 6.7;           // front pillar row = usei post line (deck-local z 7 + USEI_POST.z)
+export const USEI_MID_Z = FRONT_ROW_Z / 2;   // 3.35: the usei's middle pillar row, halfway between the front wall (z 0) and the front row
 const H = 3.0;                     // wall height above the deck
+// Support posts: two in the tilong (x ±2.5), one in the middle of each dalam amin (x ±11, the amin
+// runs from the side wall x ±15 to the inner wall x ±7); four in the middle of the usei; the usei
+// front row keeps the corner posts (x ±15) plus every other post between them.
+export const PENYANGGA_DALAM_X = [-11, -2.5, 2.5, 11];
+export const PENYANGGA_USEI_X = [-12.5, -5, 5, 12.5];
+export const PENYANGGA_DEPAN_X = [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5];
+const AMIN_X = 11;                 // centre of each dalam amin
 const DOOR = { w: 0.85, h: 1.8 };
-const PAMEN = { w: 0.8, y0: 0.6, y1: 1.8 }; // pamen matai: 0.8 × 1.2 window, sill 0.6
 const TILE_USEI = { u: 3.375, v: 2.25 };  // motif_usei.jpg is 3:2
 const TILE_DALAM = { u: 1.7, v: 2.25 };   // motif_dalam.jpg is ~3:4
 
@@ -35,9 +45,9 @@ function emit(name, root) {
 function lantai() {
   const kids = [
     // x ±15.25: the carved corner pillars (radius ≤ 0.25) stay under the deck
-    boxFromMin('lantai_slab', MAT.kayuUlin, -15.25, -0.2, -10.2, 15.25, 0, 7.0),
+    boxFromMin('lantai_slab', MAT.kayuLantai, -15.25, -0.2, -10.2, 15.25, 0, 7.0),
     collider('col_lantai', -15.25, -0.2, -10.2, 15.25, 0, 7.0),
-    boxFromMin('lantai_atang', MAT.kayuUlin, -2.7, -0.2, -15.2, 2.7, 0, -10.2),
+    boxFromMin('lantai_atang', MAT.kayuLantai, -2.7, -0.2, -15.2, 2.7, 0, -10.2),
     collider('col_lantai_atang_0', -2.7, -0.2, -15.2, 2.7, 0, -10.2),
     anchor('anchor_base', 0, -1.8, 0),
     anchor('anchor_dinding', 0, 0, 0),
@@ -47,29 +57,59 @@ function lantai() {
     anchor('anchor_tangga_kanan', STAIR_X, 0, 7),
   ];
   // Pillar tops at y -0.2. The front row sits on the usei post line (z 6.7 = USEI_POST.z + 7), so
-  // every usei post and the railing stand directly over a pillar. It gets carved figure pillars
-  // (anchor_ukir_NN); everything else is a plain pillar (anchor_tiang_NN).
-  let n = 0, u = 0;
-  for (const z of [-10, -5, 0, 2.5, 5])
-    for (let c = 0; c < 13; c++) kids.push(anchor(`anchor_tiang_${f2(n++)}`, -15 + 2.5 * c, -0.2, z));
-  for (let c = 0; c < 13; c++) kids.push(anchor(`anchor_ukir_${f2(u++)}`, -15 + 2.5 * c, -0.2, FRONT_ROW_Z));
-  for (const z of [-12.5, -15])
-    for (const x of [-2.5, 0, 2.5]) kids.push(anchor(`anchor_tiang_${f2(n++)}`, x, -0.2, z));
+  // every usei post and the railing stand directly over a pillar.
+  // Pillars on the outline of the house are carved figures (tiang_ukir), facing out of their side:
+  //   anchor_ukir_depan_NN     front row (z 6.7), facing the front (+z)
+  //   anchor_ukir_belakang_NN  back of the main body (z -10, except x 0 under the atang doorway)
+  //                            and the back of the atang (z -15), facing the back (-z)
+  //   anchor_ukir_kiri_NN      left side (x -15) and the atang's left side (x -2.5), facing -x
+  //   anchor_ukir_kanan_NN     right side (x 15) and the atang's right side (x 2.5), facing +x
+  // The corners belong to the front or back row. Every other pillar is a plain post (anchor_tiang_NN).
+  const pillars = [];
+  // Rows z = -10, -5, 0, the usei middle row (3.35) and the front row. The usei (z 0 … 6.7) has three
+  // evenly spaced rows: 0, 3.35, 6.7.
+  for (const z of [-10, -5, 0, USEI_MID_Z, FRONT_ROW_Z])
+    for (let c = 0; c < 13; c++) pillars.push([-15 + 2.5 * c, z]);
+  for (const z of [-12.5, -15]) for (const x of [-2.5, 0, 2.5]) pillars.push([x, z]);
+  for (const x of [-AMIN_X, AMIN_X]) pillars.push([x, -5]);   // under the amin support posts (off the grid)
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  const side = ([x, z]) => {
+    if (near(z, FRONT_ROW_Z)) return 'depan';
+    if ((near(z, -10) && !near(x, 0)) || near(z, -15)) return 'belakang';
+    if (near(x, -15) || (near(x, -2.5) && z < -10)) return 'kiri';
+    if (near(x, 15) || (near(x, 2.5) && z < -10)) return 'kanan';
+    return null;
+  };
+  const count = { polos: 0, depan: 0, belakang: 0, kiri: 0, kanan: 0 };
+  for (const p of pillars) {
+    const sd = side(p);
+    const name = sd ? `anchor_ukir_${sd}_${f2(count[sd]++)}` : `anchor_tiang_${f2(count.polos++)}`;
+    kids.push(anchor(name, p[0], -0.2, p[1]));
+  }
+  // Support posts (interior/tiang_penyangga.glb, one asset placed on each anchor), on the deck top
+  // and always over a deck pillar: in the tilong/amin under the ridge (z -5), clear of the doors
+  // and the inner-wall doorways; in the usei on the middle pillar row (z 3.35), clear of the side railings;
+  // and the usei front row (z 6.7, over the carved pillars) that carries the railing and the plate.
+  // The two front corner posts get their own anchors: the manifest hides their outward brackets.
+  PENYANGGA_DALAM_X.forEach((x, i) => kids.push(anchor(`anchor_penyangga_dalam_${f2(i + 1)}`, x, 0, -5)));
+  PENYANGGA_USEI_X.forEach((x, i) => kids.push(anchor(`anchor_penyangga_usei_${f2(i + 1)}`, x, 0, USEI_MID_Z)));
+  PENYANGGA_DEPAN_X.forEach((x, i) => kids.push(anchor(`anchor_penyangga_depan_${f2(i + 2)}`, x, 0, FRONT_ROW_Z)));
+  kids.push(anchor('anchor_penyangga_ujung_kiri', -15, 0, FRONT_ROW_Z));
+  kids.push(anchor('anchor_penyangga_ujung_kanan', 15, 0, FRONT_ROW_Z));
   return group('lantai', kids);
 }
 
-// ---------------- dinding_luar: outer walls, two doors + pamen matai (front), doorway to the atang ----------------
+// ---------------- dinding_luar: outer walls, two doors (front), doorway to the atang ----------------
 function dindingLuar() {
   const parts = [];
   const add = (w) => parts.push(...w.meshes, ...w.colliders);
   const door = (a) => ({ a0: a - DOOR.w / 2, a1: a + DOOR.w / 2, y0: 0, y1: DOOR.h });
-  const win = (a) => ({ a0: a - PAMEN.w / 2, a1: a + PAMEN.w / 2, y0: PAMEN.y0, y1: PAMEN.y1 });
   const dalam = { mat: MAT.motifDalam, tile: TILE_DALAM };
 
   // Front wall: faces the usei (veranda) → motif_usei outside, motif_dalam inside.
   add(wall('dinding_depan', {
     axis: 'z', c: 0, t: 0.12, a0: -15, a1: 15, H,
-    openings: [door(-DOOR_X), win(0), door(DOOR_X)],
+    openings: [door(-DOOR_X), door(DOOR_X)],   // the middle of the front wall stays closed
     faces: [{ side: 1, mat: MAT.motifUsei, tile: TILE_USEI }, { side: -1, ...dalam }],
     frameSide: 1,
   }));
@@ -122,39 +162,89 @@ function dindingLuar() {
 function pagar() {
   if (NEWEL.z !== USEI_POST.z) throw new Error('stair newel line must be the usei post line');
   if (Math.abs(7 + USEI_POST.z - FRONT_ROW_Z) > 1e-9) throw new Error('usei posts must stand over the front pillar row');
-  const kayu = [], panels = [], cols = [], sides = { kiri: [], kanan: [] };
-  const RAIL_TOP = NEWEL.railTop;           // 1.08 above the deck
+  const kayu = [], motifs = [], cols = [], sides = { kiri: [], kanan: [] };
+  const RAIL_TOP = NEWEL.railTop;           // 1.3 above the deck (1.08 + 20 %, rounded)
+  const PANEL_TOP = 1.2;                     // motif panel 0.1 … 1.2 (1.0 + 20 %), top rail 1.2 … 1.3
   const T = 0.08;                            // rail thickness
   const Z = USEI_POST.z, R = USEI_POST.r;
-  const TILE_PAGAR = { u: 0.9 * (686 / 112), v: 0.9 };
   const FRONT_WALL = -6.9;                   // world z 0.1 (front wall outer face) in pagar-local z
 
   // One straight run of railing between two points on a line along x (front) or z (sides).
-  const run = (out, name, along, c, a0, a1) => {
-    const box = (n, mat, y0, y1, half, tile) => along === 'x'
-      ? boxFromMin(n, mat, a0, y0, c - half, a1, y1, c + half, tile)
-      : boxFromMin(n, mat, c - half, y0, a0, c + half, y1, a1, tile);
-    out.push(box(`${name}_bawah`, MAT.kayuGelap, 0, 0.1, T / 2));
-    out.push(box(`${name}_atas`, MAT.kayuGelap, 1.0, RAIL_TOP, T / 2 + 0.02));
-    panels.push({ side: along === 'x' ? null : (c < 0 ? 'kiri' : 'kanan'), mesh: box(`${name}_panel`, MAT.motifPagar, 0.1, 1.0, 0.02, TILE_PAGAR) });
+  // An end that meets a support post (post0 / post1) follows the post's profile: the bottom rail
+  // (y 0 … 0.1) butts into the umpak, the panel (y 0.1 … 1.2) into the carved foot, and the top
+  // rail (y 1.2 … 1.3) runs on to the shaft.
+  const UMPAK_IN = PENYANGGA.umpakHalf - PENYANGGA.half, KAKI_IN = PENYANGGA.footHalf - PENYANGGA.half;
+  if (Math.abs(PENYANGGA.baseTop - PANEL_TOP) > 1e-9) throw new Error(`the carved foot must end where the top rail starts (y ${PANEL_TOP})`);
+  // The carved motif tile (resource/models-raw/exterior/pagar-motif.glb, traced and simplified by
+  // tools/lib/motif-trace.mjs): one shared geometry per colour. The railing is a solid wall (0.04 thick,
+  // 0.1 … 1.2) and the tiles are stuck on both of its faces, so the motif shows from the stairs and from
+  // the veranda. A run is divided into whole tiles that fill the panel height; a run shorter than about
+  // half a tile (beside the stairs) stays a plain wall.
+  const MOTIF = traceMotif(path.resolve(import.meta.dirname, '../../resource/models-raw/exterior/pagar-motif.glb'));
+  const motifMats = MOTIF.parts.map((p) => {
+    const m = new THREE.MeshStandardMaterial({ name: `Motif_Pagar_${p.name}`, roughness: 0.65, metalness: 0 });
+    m.color.setRGB(...p.rgb);
+    return m;
+  });
+  const WALL = 0.02;                                         // half thickness of the railing wall
+  const PANEL_H = PANEL_TOP - 0.1;
+  const S_FULL = (PANEL_H + 0.01) / MOTIF.height;            // 1 cm of overlap into the rails, so the tile is joined to them
+  const placeMotifs = (along, c, m0, m1, name) => {
+    const span = m1 - m0;
+    if (span < 0.55 * MOTIF.width * S_FULL) return [];
+    const n = Math.max(1, Math.round(span / (MOTIF.width * S_FULL * 1.04)));
+    const pitch = span / n;
+    const s = Math.min(S_FULL, (pitch * 0.97) / MOTIF.width);
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      for (const face of [1, -1]) {                           // +1: outwards (+z or +x), -1: towards the deck
+        const g = new THREE.Group();
+        g.name = `${name}_${k}${face > 0 ? 'a' : 'b'}`;
+        g.scale.setScalar(s);
+        const mid = m0 + (k + 0.5) * pitch;
+        const y0 = 0.1 - 0.005 + (S_FULL - s) * MOTIF.height / 2;
+        if (along === 'x') { g.position.set(mid, y0, c + face * WALL); g.rotation.y = face > 0 ? 0 : Math.PI; }
+        else { g.position.set(c + face * WALL, y0, mid); g.rotation.y = face > 0 ? Math.PI / 2 : -Math.PI / 2; }
+        MOTIF.parts.forEach((p, i) => {
+          const mesh = new THREE.Mesh(p.geometry, motifMats[i]);   // shared geometry: written once in the GLB
+          mesh.name = `motif_${p.name}`;
+          mesh.userData.castShadow = false;                        // the sun's shadow map is static; a tile's shadow adds nothing
+          g.add(mesh);
+        });
+        out.push(g);
+      }
+    }
+    return out;
+  };
+  const run = (out, name, along, c, a0, a1, post0 = false, post1 = false) => {
+    const lo0 = a0 + (post0 ? UMPAK_IN : 0), lo1 = a1 - (post1 ? UMPAK_IN : 0);
+    const mid0 = a0 + (post0 ? KAKI_IN : 0), mid1 = a1 - (post1 ? KAKI_IN : 0);
+    const box = (n, mat, y0, y1, half, tile, b0 = a0, b1 = a1) => along === 'x'
+      ? boxFromMin(n, mat, b0, y0, c - half, b1, y1, c + half, tile)
+      : boxFromMin(n, mat, c - half, y0, b0, c + half, y1, b1, tile);
+    out.push(box(`${name}_bawah`, MAT.kayuDinding, 0, 0.1, T / 2, undefined, lo0, lo1));
+    out.push(box(`${name}_atas`, MAT.kayuDinding, PANEL_TOP, RAIL_TOP, T / 2 + 0.02));
+    out.push(box(`${name}_dinding`, MAT.kayuDinding, 0.1, PANEL_TOP, WALL, undefined, mid0, mid1));   // the railing wall
+    motifs.push(...placeMotifs(along, c, mid0, mid1, `${name}_motif`));
     cols.push(along === 'x'
-      ? collider(`col_${name}`, a0, 0, c - T / 2, a1, RAIL_TOP, c + T / 2)
-      : collider(`col_${name}`, c - T / 2, 0, a0, c + T / 2, RAIL_TOP, a1));
+      ? collider(`col_${name}`, lo0, 0, c - T / 2, lo1, RAIL_TOP, c + T / 2)
+      : collider(`col_${name}`, c - T / 2, 0, lo0, c + T / 2, RAIL_TOP, lo1));
   };
   const post = (out, name, x, z, half = 0.06) => {
-    out.push(boxFromMin(name, MAT.kayuGelap, x - half, 0, z - half, x + half, RAIL_TOP + 0.06, z + half));
+    out.push(boxFromMin(name, MAT.kayuDinding, x - half, 0, z - half, x + half, RAIL_TOP + 0.06, z + half));
     cols.push(collider(`col_${name}`, x - half, 0, z - half, x + half, RAIL_TOP + 0.06, z + half));
   };
 
-  // Front: bays between neighbouring usei posts (x = -15 … 15 every 2.5 m).
+  // Front: bays between neighbouring usei posts (the corners and PENYANGGA_DEPAN_X).
   let i = 0;
-  for (let x = -15; x < 15 - 1e-9; x += 2.5) {
-    const a = x + R, b = x + 2.5 - R;
+  const posts = [-15, ...PENYANGGA_DEPAN_X, 15];
+  for (let k = 0; k < posts.length - 1; k++) {
+    const a = posts[k] + R, b = posts[k + 1] - R;
     const stair = [-STAIR_X, STAIR_X].find((sx) => sx > a && sx < b);
-    if (stair === undefined) { run(kayu, `pagar_${i++}`, 'x', Z, a, b); continue; }
+    if (stair === undefined) { run(kayu, `pagar_${i++}`, 'x', Z, a, b, true, true); continue; }
     const g0 = stair - STAIR_RAIL_X, g1 = stair + STAIR_RAIL_X;
-    run(kayu, `pagar_${i++}`, 'x', Z, a, g0 - 0.06);
-    run(kayu, `pagar_${i++}`, 'x', Z, g1 + 0.06, b);
+    run(kayu, `pagar_${i++}`, 'x', Z, a, g0 - 0.06, true, false);
+    run(kayu, `pagar_${i++}`, 'x', Z, g1 + 0.06, b, false, true);
     post(kayu, `newel_${i}_a`, g0, Z);
     post(kayu, `newel_${i}_b`, g1, Z);
   }
@@ -163,43 +253,28 @@ function pagar() {
   for (const [s, tag] of [[-1, 'kiri'], [1, 'kanan']]) {
     const x = s * 15, z0 = FRONT_WALL + 0.12, z1 = Z - R;
     post(sides[tag], `sisi_${tag}_tiang_dinding`, x, FRONT_WALL + 0.06);
-    const mid = (z0 + z1) / 2;
+    const mid = USEI_MID_Z - 7;               // pagar-local z of the middle pillar row: the side railing's middle post stands over it
     post(sides[tag], `sisi_${tag}_tiang_tengah`, x, mid);
     run(sides[tag], `sisi_${tag}_a`, 'z', x, z0, mid - 0.06);
-    run(sides[tag], `sisi_${tag}_b`, 'z', x, mid + 0.06, z1);
+    run(sides[tag], `sisi_${tag}_b`, 'z', x, mid + 0.06, z1, false, true);
   }
 
-  const panelsOf = (side) => panels.filter((p) => p.side === side).map((p) => p.mesh);
   return group('pagar',
     merge('pagar_kayu', kayu),
-    merge('pagar_panel', panelsOf(null)),
     merge('pagar_sisi_kiri_kayu', sides.kiri),
     merge('pagar_sisi_kanan_kayu', sides.kanan),
-    merge('pagar_sisi_kiri_panel', panelsOf('kiri')),
-    merge('pagar_sisi_kanan_panel', panelsOf('kanan')),
+    motifs,
     cols,
     anchor('anchor_base', 0, 0, 0));
 }
 
-// ---------------- tiang_usei: round posts that carry the usei roof frame ----------------
-// Same origin as pagar (deck front edge). One row just behind the railing, every 2.5 m
-// (x = ±15 / ±12.5 flank the stair openings), from the deck up to the wall-top level (3.0 m).
-export const USEI_POST = { z: -0.3, r: 0.12 };
-function tiangUsei() {
-  const parts = [];
-  let i = 0;
-  for (let x = -15; x <= 15 + 1e-9; x += 2.5) {
-    const n = String(++i).padStart(2, '0');
-    parts.push(cylinder(`tiang_usei_${n}`, MAT.kayuUlin, USEI_POST.r, H, x, H / 2, USEI_POST.z, 16));
-    parts.push(collider(`col_tiang_usei_${n}`, x - USEI_POST.r, 0, USEI_POST.z - USEI_POST.r, x + USEI_POST.r, H, USEI_POST.z + USEI_POST.r));
-  }
-  return group('tiang_usei', parts, anchor('anchor_base', 0, 0, 0));
-}
+// The usei front row is tiang_penyangga too (anchor_penyangga_depan_*): the railing runs from
+// post to post on this line, butting into the post shafts.
+export const USEI_POST = { z: -0.3, r: PENYANGGA.half };
 
 emit('lantai', lantai());
 emit('tiang', tiang());
 emit('tiang_ukir', tiangUkir());
 emit('dinding_luar', dindingLuar());
 emit('pagar', pagar());
-emit('tiang_usei', tiangUsei());
 emit('tangga', tangga());

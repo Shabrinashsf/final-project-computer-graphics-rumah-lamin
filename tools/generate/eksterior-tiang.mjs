@@ -12,10 +12,10 @@ export const TIANG_H = 1.6;
 
 export function tiang() {
   const body = merge('tiang_body', [
-    cylinder('base', MAT.kayuUlin, 0.2, 0.15, 0, 0.075, 0, 8),
-    cylinder('shaft', MAT.kayuUlin, 0.16, 1.3, 0, 0.8, 0, 8),
-    cylinder('ring', MAT.kayuUlin, 0.19, 0.06, 0, 0.8, 0, 8),
-    cylinder('cap', MAT.kayuUlin, 0.2, 0.15, 0, TIANG_H - 0.075, 0, 8),
+    cylinder('base', MAT.kayuTiang, 0.2, 0.15, 0, 0.075, 0, 8),
+    cylinder('shaft', MAT.kayuTiang, 0.16, 1.3, 0, 0.8, 0, 8),
+    cylinder('ring', MAT.kayuTiang, 0.19, 0.06, 0, 0.8, 0, 8),
+    cylinder('cap', MAT.kayuTiang, 0.2, 0.15, 0, TIANG_H - 0.075, 0, 8),
   ]);
   return group('tiang', body, collider('col_tiang', -0.16, 0, -0.16, 0.16, TIANG_H, 0.16),
     anchor('anchor_ground', 0, 0, 0), anchor('anchor_top', 0, TIANG_H, 0));
@@ -66,7 +66,7 @@ function disc(name, material, r, depth, x, y, z, seg = 10) {
 //   0.00-0.10 square pedestal · 0.10-0.30 round plinth · 0.30-0.66 legs · 0.62-1.02 torso + arms
 //   1.00-1.36 big head with face toward +Z · 1.34-1.47 headdress crown · 1.47-1.60 capital block
 export function tiangUkir() {
-  const W = MAT.kayuUlin, D = MAT.kayuGelap;
+  const W = MAT.kayuTiang, D = MAT.kayuDinding;
   const wood = [], dark = [];
 
   // pedestal + plinth
@@ -150,6 +150,9 @@ export function tiangUkir() {
 
   const body = merge('tiang_ukir_body', wood);
   const accent = merge('tiang_ukir_accent', dark);
+  // under the deck in its shadow anyway: skip the figures in the shadow pass (there are 86 of them)
+  body.userData.castShadow = false;
+  accent.userData.castShadow = false;
   return group('tiang_ukir', body, accent, collider('col_tiang_ukir', -0.2, 0, -0.2, 0.2, TIANG_H, 0.2),
     anchor('anchor_ground', 0, 0, 0), anchor('anchor_top', 0, TIANG_H, 0));
 }
