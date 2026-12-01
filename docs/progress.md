@@ -1,41 +1,39 @@
 # Progress
 
-Last updated: 2026-11-29. Status per area; see [contract.md](contract.md) for the rules every
+Last updated: 2026-12-01. Status per area; see [contract.md](contract.md) for the rules every
 part follows.
 
 ## Overall
 
-- 103 instances assemble with no ground-contact errors and no overlaps (`npm run check`).
-- 103 tests pass (`npm test`).
+- 151 instances assemble with no ground-contact errors and no overlaps (`npm run check`).
+- 140 tests pass (`npm test`).
 - The viewer runs with orbit and walk mode, a debug panel and hotspots.
 
 ## Exterior & kolong (Ican)
 
 Done:
 
-- Deck slab with 84 pillar anchors, outer walls with doors and windows, usei railing with motif
-  panels, 13 usei posts.
-- Every exterior part is now generated from source (`tools/generate/eksterior*.mjs`). Before
-  this, `tiang` and `tangga` existed only as binary files.
-- **Carved figure pillars** (`tiang_ukir`, reference image 6) on the front row: 13 guardian
-  figures (pedestal, legs, torso with hands on the belly, a large head with a carved face,
-  long earlobes, headdress, capital). The other 71 pillars stay plain.
-- **Log stairs** (`tangga`, reference image 13): two round log stringers, thick treads seated
-  on them, round-pole handrails.
-- **Floor plan applied** ([design/denah-rumah-lamin.png](design/denah-rumah-lamin.png)): walls
-  3 m high (was 3.5; the roof frame and roofs moved down with them), stairs 1.3 × 2.28 m at the
-  two front corners (x = ±13.75), the middle of the front wall closed (the pamen matai window was removed)
-  (0.8 × 1.2, sill 0.6) and no other windows. Walk mode now starts at the foot of the left stair.
+- Every exterior part is generated from source (`tools/generate/eksterior*.mjs`); the floor plan
+  ([design/denah-rumah-lamin.png](design/denah-rumah-lamin.png)) is applied: 3 m walls, stairs
+  1.3 × 2.28 m at the two front corners, two front doors into the dalam amin.
+- **Kolong**: carved figure pillars on the whole outline, plain posts inside, every pillar row
+  carrying a gelagar; joists every 0.5 m (doubled under the inner walls), floor boards and a rim
+  board; a soft ground shade under the house.
+- **Usei**: railing on the post line, held by the support posts, with the traced Dayak motif in
+  earthy pigments; log stairs whose handrails start in the railing's newel posts.
+- **Doors**: plank door leaves in both front doors and the atang doorway, standing open.
+- **Hotspots**: six real entries (stairs, carved pillars, kolong, usei, railing, front wall).
+- **Look**: natural sky with clouds, sky ambient light, horizon haze, AgX tone mapping; deck and
+  stair wood toned from orange to weathered brown.
 
-Open structural issues (all areas): see [audit-structure.md](audit-structure.md) (S1–S13).
+Open structural issues: [audit-structure.md](audit-structure.md). Exterior ones left are only
+polish (S11 deck ledge, S13 stair clearance). Performance: [optimization.md](optimization.md).
 
 Next:
 
-1. Kolong structure: main beams on the pillar rows and floor joists under the deck; a darker
-   kolong (ambient occlusion). Ground and lighting need agreement with Najib and Shab.
-2. Wood refinement: normal/roughness maps, sharper motif textures, door leaves.
-3. Exterior hotspots: replace the sample text with 4–5 real entries (log stairs, carved
-   pillars, usei, wall motif, purpose of the kolong).
+1. O1: the railing motif is 167 k drawn triangles: simplify the trace or bake it into a texture.
+2. O2: a lighter level of detail for the 42 carved pillars beyond ~15 m.
+3. Outer walls (`Kayu_Dinding`): a normal map and a lighter tone, they read almost black from outside.
 4. Open question for the team: who owns the front sign (plang, reference images 1–2)?
 
 ## Interior & app foundation (Shab)
