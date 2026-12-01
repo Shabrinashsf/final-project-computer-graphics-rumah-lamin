@@ -221,6 +221,9 @@ function dindingLuar() {
 // the railing motif may be Draco-compressed: decoded once (tools/lib/sketchfab.mjs)
 const PAGAR_MOTIF = await plainGLB(path.resolve(import.meta.dirname, '../../parts/eksterior/raw/pagar-motif.glb'));
 
+// Pigment colours for the railing motif (sRGB), by part name of the traced motif.
+const MOTIF_PIGMENT = { emas: 0xc4962f, merah: 0x9c2a1e, hijau: 0x2e4a2b, abu: 0xb8ab8e };
+
 function pagar() {
   if (NEWEL.z !== USEI_POST.z) throw new Error('stair newel line must be the usei post line');
   if (Math.abs(7 + USEI_POST.z - FRONT_ROW_Z) > 1e-9) throw new Error('usei posts must stand over the front pillar row');
@@ -245,7 +248,9 @@ function pagar() {
   const MOTIF = traceMotif(PAGAR_MOTIF);
   const motifMats = MOTIF.parts.map((p) => {
     const m = new THREE.MeshStandardMaterial({ name: `Motif_Pagar_${p.name}`, roughness: 0.65, metalness: 0 });
-    m.color.setRGB(...p.rgb);
+    // The traced source uses pure primaries (yellow 1,1,0.03 / red 1,0.03,0.03 / near-white frames),
+    // which look like plastic. Natural Dayak pigments are earthy: ochre, brick red, deep green, bone.
+    if (MOTIF_PIGMENT[p.name]) m.color.set(MOTIF_PIGMENT[p.name]); else m.color.setRGB(...p.rgb);
     return m;
   });
   const WALL = 0.02;                                         // half thickness of the railing wall
