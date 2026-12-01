@@ -19,6 +19,7 @@ import path from 'node:path';
 import * as THREE from 'three';
 import { MAT, boxFromMin, cylinder, anchor, merge, group, beam } from '../lib/geom.mjs';
 import { wall } from '../lib/walls.mjs';
+import { band as polaBand } from '../lib/pola.mjs';
 import { writeGLB } from '../lib/glb-writer.mjs';
 import { tiangPenyangga, SIKU_DIM } from './tiang-penyangga.mjs';
 import { lampu } from './lampu.mjs';
@@ -40,7 +41,7 @@ function dindingDalam() {
     const w = wall(name, {
       axis: 'x', c: x, t: 0.1, a0: -9.94, a1: -0.06, H,
       openings: [{ a0: -5.425, a1: -4.575, y0: 0, y1: 1.8 }],
-      faces: [{ side: 1, mat: MAT.motifDalam, tile: TILE_DALAM }, { side: -1, mat: MAT.motifDalam, tile: TILE_DALAM }],
+      faces: [{ side: 1, decor: polaBand }, { side: -1, decor: polaBand }],
       frameSide: x < 0 ? 1 : -1, // frames face the tilong (middle room)
     });
     parts.push(...w.meshes, ...w.colliders);
@@ -160,7 +161,11 @@ function rangka() {
     // atang lamp: a short cord under the middle atang tie beam, its hook at the same height as the
     // lamp hooks on the support posts' bracket tips (wall top - SIKU_DIM.TIP_LEN)
     cylinder('tali_lampu_atang', MAT.kayuRangka, 0.01, SIKU_DIM.TIP_LEN, 0, -SIKU_DIM.TIP_LEN / 2, -12.5, 6),
-    anchor('anchor_lampu_atang', 0, -SIKU_DIM.TIP_LEN, -12.5));
+    anchor('anchor_lampu_atang', 0, -SIKU_DIM.TIP_LEN, -12.5),
+    // usei lamp: the same cord under the raised middle tie beam (x 0) at z 3.35 (the middle row); the tie beam is
+    // RAISE higher, so the cord is longer and the hook hangs at the same height as the others
+    cylinder('tali_lampu_usei', MAT.kayuRangka, 0.01, RAISE + SIKU_DIM.TIP_LEN, 0, (RAISE - SIKU_DIM.TIP_LEN) / 2, 3.35, 6),
+    anchor('anchor_lampu_usei', 0, -SIKU_DIM.TIP_LEN, 3.35));
 }
 
 emit('dinding_dalam', dindingDalam());

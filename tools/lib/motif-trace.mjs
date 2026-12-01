@@ -1,4 +1,4 @@
-// Turns the railing motif GLB delivered from SketchUp (resource/models-raw/exterior/pagar-motif.glb:
+// Turns the railing motif GLB delivered from SketchUp (parts/eksterior/raw/pagar-motif.glb:
 // ~95 000 triangles, vertex colours, a thin openwork plate) into a light 3D asset: one geometry per
 // colour, a few thousand triangles, all copies sharing it.
 //
@@ -20,12 +20,13 @@ export const MOTIF = {
   minPixels: 400, // a colour covering less than this (pixels, about 1 cm2) is dropped altogether
   depth: 0.02,    // tile thickness (m) of the simplified asset (the source is 5 cm)
   twoSided: false,// the tile sits on a wall, so its back cap is never seen (true keeps it: a free-standing plate)
+  frontOnly: false, // keep only the front face (no side walls): about half the triangles, for flat inlay seen from the front
   flip: false,    // the artwork's "up" is +y when the plate is thin in z; when it is thin in y (a plate lying flat after a SketchUp Y-up
                   // export) it is -z. Set true if the motif comes out upside down.
 };
 
 // ---- minimal GLB reader: front-facing coloured triangles ----
-function readColouredTriangles(file) {
+export function readColouredTriangles(file) {
   const d = fs.readFileSync(file);
   const jsonLen = d.readUInt32LE(12);
   const json = JSON.parse(d.subarray(20, 20 + jsonLen).toString('utf8'));
@@ -85,7 +86,7 @@ function colourName([r, g, b], i) {
 
 // ---- classes = the colours that cover a real area ----
 const keyOf = (c) => c.map((x) => (Math.round(x * 10) / 10).toFixed(1)).join(',');   // colours that differ by less than 0.1 are one
-function colourClasses(tris) {
+export function colourClasses(tris) {
   const groups = new Map();
   for (const t of tris) {
     const key = keyOf(t.c);
@@ -107,7 +108,7 @@ function colourClasses(tris) {
 }
 
 // ---- 1. paint the bitmap ----
-function paint(tris, thin, classes, { pix, flip }) {
+export function paint(tris, thin, classes, { pix, flip }) {
   const [U, V] = [0, 1, 2].filter((k) => k !== thin);       // the axes of the plate's plane: U to the right, V up (or down, see below)
   const vUp = (thin === 1 ? -1 : 1) * (flip ? -1 : 1);       // a plate lying flat (thin in y) has its artwork's top at -z
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -226,22 +227,49 @@ function shapesOf(loops, eps, minArea) {
   return shapes;
 }
 
-let cache = null;
+const cache = new Map();
 // Returns { parts: [{ name, rgb, geometry, tris }], width, height, depth, tris, debug } (cached).
 export function traceMotif(file, opts = {}) {
   const o = { ...MOTIF, ...opts };
-  if (cache && !opts.nocache && cache.file === file) return cache.value;
+  const ckey = `${file}|${JSON.stringify(opts)}`;
+  if (!opts.nocache && cache.has(ckey)) return cache.get(ckey);
   if (!fs.existsSync(file)) throw new Error(`missing ${file}: put the motif GLB there (see docs/contract.md, railing motif)`);
   const { tris, thin } = readColouredTriangles(file);
   const classes = colourClasses(tris);
+  // a single-colour artwork (the SketchUp export has no colours yet) takes the colour given in opts.rgb
+  if (o.rgb) for (const c of classes) c.rgb = o.rgb;
   const { grid, W, H } = paint(tris, thin, classes, o);
+  // o.mirrorHalf 'left' | 'right': keep that half of the artwork and mirror it onto the other half, so the two
+  // wings join into one symmetric tile
+  if (o.mirrorHalf) {
+    const half = Math.floor(W / 2);
+    for (let j = 0; j < H; j++) for (let i = 0; i < half; i++) {
+      const a = j * W + i, b = j * W + (W - 1 - i);
+      if (o.mirrorHalf === 'left') grid[b] = grid[a]; else grid[a] = grid[b];
+    }
+  }
   const width = W * o.pix, height = H * o.pix;
   const parts = [], debug = [];
   const pixels = new Uint32Array(classes.length + 1);
   for (const v of grid) pixels[v]++;
-  for (const [ci, cls] of classes.entries()) {
-    if (pixels[ci + 1] < o.minPixels) continue;                // a colour that covers hardly anything: skip
-    const shapes = shapesOf(outlines(grid, W, H, ci + 1), o.eps, o.minArea);
+  // layers: the colours of the artwork, plus an optional halo: the first colour grown by o.halo pixels and
+  // painted in o.haloRgb, only o.haloDepth thick, so it shows as a painted border behind the motif
+  const layers = classes.map((cls, ci) => ({ cls, ci, grid, depth: o.depth }));
+  if (o.halo && classes.length) {
+    const g2 = new Uint8Array(W * H), r = o.halo;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      if (grid[j * W + i] !== 1) continue;
+      for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+        if (di * di + dj * dj > r * r) continue;
+        const jj = j + dj, ii = i + di;
+        if (jj >= 0 && ii >= 0 && jj < H && ii < W) g2[jj * W + ii] = 1;
+      }
+    }
+    layers.unshift({ cls: { name: 'halo', rgb: o.haloRgb ?? [0.8, 0, 0] }, ci: 0, grid: g2, depth: o.haloDepth ?? 0.008 });
+  }
+  for (const { cls, ci, grid: lg, depth: ldepth } of layers) {
+    if (lg === grid && pixels[ci + 1] < o.minPixels) continue;                // a colour that covers hardly anything: skip
+    const shapes = shapesOf(outlines(lg, W, H, ci + 1), o.eps, o.minArea);
     const toM = ([i, j]) => new THREE.Vector2((i + 0.5) * o.pix - width / 2, (H - j - 0.5) * o.pix);   // pixel -> metres, y up
     const geos = shapes.map((s) => {
       const ccw = (p) => (area(p) > 0 ? p : [...p].reverse());
@@ -249,14 +277,16 @@ export function traceMotif(file, opts = {}) {
       // our rows point down, so a positive pixel area is clockwise in metres: flip the sense when converting
       const shape = new THREE.Shape(cw(s.outer).map(toM));
       for (const h of s.holes) shape.holes.push(new THREE.Path(ccw(h).map(toM)));
-      return new THREE.ExtrudeGeometry(shape, { depth: o.depth, bevelEnabled: false });
+      return new THREE.ExtrudeGeometry(shape, { depth: ldepth, bevelEnabled: false });
     });
     const merged = mergeGeometries(geos);
     // drop the back cap (z = 0): the plate is seen from the front; keep both caps if you want a two-sided plate
     const pos = merged.attributes.position;
     const keepTris = [];
     for (let t = 0; t < pos.count; t += 3) {
-      if (o.twoSided || !(pos.getZ(t) < 1e-9 && pos.getZ(t + 1) < 1e-9 && pos.getZ(t + 2) < 1e-9)) keepTris.push(t);
+      const onBack = pos.getZ(t) < 1e-9 && pos.getZ(t + 1) < 1e-9 && pos.getZ(t + 2) < 1e-9;
+      const onFront = pos.getZ(t) > ldepth - 1e-9 && pos.getZ(t + 1) > ldepth - 1e-9 && pos.getZ(t + 2) > ldepth - 1e-9;
+      if (o.frontOnly ? onFront : (o.twoSided || !onBack)) keepTris.push(t);
     }
     const arr = (a) => new Float32Array(keepTris.length * 3 * a.itemSize);
     const P = arr(pos), N = arr(merged.attributes.normal);
@@ -269,6 +299,6 @@ export function traceMotif(file, opts = {}) {
     debug.push({ rgb: cls.rgb, shapes: shapes.map((s) => ({ outer: s.outer.map(toM).map((v) => [v.x, v.y]), holes: s.holes.map((h) => h.map(toM).map((v) => [v.x, v.y])) })) });
   }
   const value = { parts, width, height, depth: o.depth, tris: parts.reduce((n, p) => n + p.tris, 0), debug, grid: { grid, W, H } };
-  cache = { file, value };
+  cache.set(ckey, value);
   return value;
 }

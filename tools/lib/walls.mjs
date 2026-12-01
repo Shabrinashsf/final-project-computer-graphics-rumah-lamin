@@ -7,6 +7,9 @@
 //   faces     [{ side: +1|-1, mat: Material | (aMid) => Material, tile: {u, v} }]
 //             textured panels on each face (a few mm off the core, UVs continuous)
 //   splits    extra positions along the run where the face material may change
+//             limit: [a0, a1] (optional) the part of the run a decoration may cover
+//             decor: (ctx, piece, i) => { flat: Mesh[], tiles: Object3D[] } instead of a texture (tools/lib/pola.mjs):
+//             coloured ground panels (merged here) and tiles of 3D inlay placed on the face
 //   frameSide +1|-1: side that gets wooden frames around the openings (null = none)
 // Returns { meshes, colliders }. Windows get a solid collider (you can't walk through them).
 import { MAT, boxFromMin, collider, facePanel, merge } from './geom.mjs';
@@ -40,6 +43,26 @@ export function wall(name, spec) {
   // Face panels, merged per (side, material).
   const bySideMat = new Map();
   for (const f of faces) {
+    if (f.decor) {
+      // pieces that reach the wall top, merged where they touch: a decoration may run on over a door
+      const topRuns = [];
+      for (const p of pieces.filter((q) => q.y1 >= H - 1e-6)) {
+        const last = topRuns.at(-1);
+        if (last && Math.abs(last.a1 - p.a0) < 1e-6) last.a1 = p.a1; else topRuns.push({ a0: p.a0, a1: p.a1 });
+      }
+      const ctx = { axis, c, t, side: f.side, H, topRuns, limit: f.limit };
+      pieces.forEach((p, i) => {
+        const d = f.decor(ctx, p, i);
+        if (!d) return;
+        for (const m of d.flat) {
+          const key = `${f.side}|${m.material.name}`;
+          if (!bySideMat.has(key)) bySideMat.set(key, []);
+          bySideMat.get(key).push(m);
+        }
+        meshes.push(...d.tiles);
+      });
+      continue;
+    }
     for (const p of pieces) {
       const mat = typeof f.mat === 'function' ? f.mat((p.a0 + p.a1) / 2) : f.mat;
       if (!mat) continue;

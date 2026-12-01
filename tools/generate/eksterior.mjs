@@ -8,6 +8,8 @@
 import path from 'node:path';
 import * as THREE from 'three';
 import { traceMotif } from '../lib/motif-trace.mjs';
+import { plainGLB } from '../lib/sketchfab.mjs';
+import { dinding as polaDinding, band as polaBand } from '../lib/pola.mjs';
 import { MAT, boxFromMin, collider, anchor, merge, group } from '../lib/geom.mjs';
 import { wall } from '../lib/walls.mjs';
 import { writeGLB } from '../lib/glb-writer.mjs';
@@ -71,7 +73,7 @@ function lantai() {
   for (const z of [-10, -5, 0, USEI_MID_Z, FRONT_ROW_Z])
     for (let c = 0; c < 13; c++) pillars.push([-15 + 2.5 * c, z]);
   for (const z of [-12.5, -15]) for (const x of [-2.5, 0, 2.5]) pillars.push([x, z]);
-  for (const x of [-AMIN_X, AMIN_X]) pillars.push([x, -5]);   // under the amin support posts (off the grid)
+  for (const x of [-AMIN_X, AMIN_X]) pillars.push([x, -5]);   // under the posts of the side rooms (off the grid)
   const near = (a, b) => Math.abs(a - b) < 1e-6;
   const side = ([x, z]) => {
     if (near(z, FRONT_ROW_Z)) return 'depan';
@@ -104,13 +106,13 @@ function dindingLuar() {
   const parts = [];
   const add = (w) => parts.push(...w.meshes, ...w.colliders);
   const door = (a) => ({ a0: a - DOOR.w / 2, a1: a + DOOR.w / 2, y0: 0, y1: DOOR.h });
-  const dalam = { mat: MAT.motifDalam, tile: TILE_DALAM };
+  const dalam = { decor: polaBand };   // inside: a border band along the top and the bottom (tools/lib/pola.mjs)
 
-  // Front wall: faces the usei (veranda) → motif_usei outside, motif_dalam inside.
+  // Front wall: faces the usei (veranda) → the scroll pattern on a red ground outside, border bands inside.
   add(wall('dinding_depan', {
     axis: 'z', c: 0, t: 0.12, a0: -15, a1: 15, H,
     openings: [door(-DOOR_X), door(DOOR_X)],   // the middle of the front wall stays closed
-    faces: [{ side: 1, mat: MAT.motifUsei, tile: TILE_USEI }, { side: -1, ...dalam }],
+    faces: [{ side: 1, decor: polaDinding }, { side: -1, ...dalam }],
     frameSide: 1,
   }));
   // Back wall: doorway to the atang.
@@ -120,7 +122,7 @@ function dindingLuar() {
     openings: [door(0)],
     splits: [-2.5, 2.5],
     faces: [
-      { side: -1, mat: (a) => (Math.abs(a) < 2.5 ? MAT.motifDalam : null), tile: TILE_DALAM },
+      { side: -1, limit: [-2.5, 2.5], decor: (ctx, piece, i) => (Math.abs((piece.a0 + piece.a1) / 2) < 2.5 ? polaBand(ctx, piece, i) : null) },
       { side: 1, ...dalam },
     ],
     frameSide: -1,
@@ -159,6 +161,9 @@ function dindingLuar() {
 // gets an opening framed by two newel posts on the stair handrail lines (stair x ± STAIR_RAIL_X);
 // the stair handrails end in these newels. Side railings stand on the corner-post line (x = ±15)
 // and run from the corner post back to the front wall, with an end post against the wall.
+// the railing motif may be Draco-compressed: decoded once (tools/lib/sketchfab.mjs)
+const PAGAR_MOTIF = await plainGLB(path.resolve(import.meta.dirname, '../../parts/eksterior/raw/pagar-motif.glb'));
+
 function pagar() {
   if (NEWEL.z !== USEI_POST.z) throw new Error('stair newel line must be the usei post line');
   if (Math.abs(7 + USEI_POST.z - FRONT_ROW_Z) > 1e-9) throw new Error('usei posts must stand over the front pillar row');
@@ -175,12 +180,12 @@ function pagar() {
   // rail (y 1.2 … 1.3) runs on to the shaft.
   const UMPAK_IN = PENYANGGA.umpakHalf - PENYANGGA.half, KAKI_IN = PENYANGGA.footHalf - PENYANGGA.half;
   if (Math.abs(PENYANGGA.baseTop - PANEL_TOP) > 1e-9) throw new Error(`the carved foot must end where the top rail starts (y ${PANEL_TOP})`);
-  // The carved motif tile (resource/models-raw/exterior/pagar-motif.glb, traced and simplified by
+  // The carved motif tile (parts/eksterior/raw/pagar-motif.glb, traced and simplified by
   // tools/lib/motif-trace.mjs): one shared geometry per colour. The railing is a solid wall (0.04 thick,
   // 0.1 … 1.2) and the tiles are stuck on both of its faces, so the motif shows from the stairs and from
   // the veranda. A run is divided into whole tiles that fill the panel height; a run shorter than about
   // half a tile (beside the stairs) stays a plain wall.
-  const MOTIF = traceMotif(path.resolve(import.meta.dirname, '../../resource/models-raw/exterior/pagar-motif.glb'));
+  const MOTIF = traceMotif(PAGAR_MOTIF);
   const motifMats = MOTIF.parts.map((p) => {
     const m = new THREE.MeshStandardMaterial({ name: `Motif_Pagar_${p.name}`, roughness: 0.65, metalness: 0 });
     m.color.setRGB(...p.rgb);
