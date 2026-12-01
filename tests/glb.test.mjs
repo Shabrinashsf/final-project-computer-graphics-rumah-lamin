@@ -95,7 +95,7 @@ test('texture image embedded once even when used by 2 meshes', () => {
   assert.equal(json.textures.length, 1);
   assert.equal(json.images[0].mimeType, 'image/png');
   assert.equal(json.materials.filter((m) => m.pbrMetallicRoughness.baseColorTexture).length, 1);
-  const png = fs.readFileSync(path.resolve(import.meta.dirname, '../public/textures/eksterior/kayu_ulin.png'));
+  const png = fs.readFileSync(path.resolve(import.meta.dirname, '../public/textures/props/tanah.png'));
   assert.equal(json.bufferViews[json.images[0].bufferView].byteLength, png.length);
 });
 
@@ -168,7 +168,7 @@ test('meterUVs: v = 1 - b/tile on side faces; tile scales', () => {
 
 test('cut-out materials are written as alphaMode MASK with their cutoff, double-sided', () => {
   const m = new THREE.MeshStandardMaterial({ name: 'Cutout', alphaTest: 0.5, side: THREE.DoubleSide });
-  m.userData.texture = 'eksterior/kayu_ulin.png';
+  m.userData.texture = 'props/tanah.png';
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
   plane.name = 'ornamen';
   const file = path.join(os.tmpdir(), `cutout-${process.pid}.glb`);

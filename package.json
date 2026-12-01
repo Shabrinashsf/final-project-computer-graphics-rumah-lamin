@@ -11,11 +11,15 @@
     "gen:interior": "node tools/generate/interior.mjs",
     "gen:placeholder": "node tools/generate/placeholders.mjs",
     "build:models": "node tools/build-models.mjs",
-    "gen": "npm run gen:eksterior && npm run gen:interior && npm run gen:placeholder && npm run build:models",
+    "gen": "npm run gen:eksterior && npm run gen:interior && npm run gen:placeholder && npm run gen:roof && npm run build:models",
     "check": "node tools/check.mjs",
     "test": "node --test tests/*.test.mjs",
     "textures": "python3 tools/process-textures.py",
-    "bench:clock": "node tools/bench-clock.mjs"
+    "bench:clock": "node tools/bench-clock.mjs",
+    "gen:roof": "node tools/generate/roof_tiles.mjs",
+    "gen:roof-sample": "python3 tools/generate/roof_shingle_color_sample.py",
+    "gen:roof-overlap-test": "node tools/generate/roof_shingle_overlap_safe_test.mjs",
+    "gen:roof-ornaments-2d": "node tools/run-roof-ornaments-2d.mjs"
   },
   "dependencies": {
     "three": "^0.186.1"

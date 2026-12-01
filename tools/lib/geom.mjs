@@ -38,7 +38,7 @@ export const MAT = {
   lampuCahaya: glow('Lampu_Cahaya', 0xffc46b, 4),
   // Old plain-wood placeholders: still used by the roof placeholders and the unit tests
   kayuGelap: mat('Kayu_Gelap', 'eksterior/kayu_gelap.png'),
-  kayuUlin: mat('Kayu_Ulin', 'eksterior/kayu_ulin.png'),
+  kayuUlin: mat('Kayu_Ulin', 'props/tanah.png'),
   motifGelap: mat('Motif_Gelap', 'atap/motif_gelap.png', 0xffffff, 0.8),
   motifTerang: mat('Motif_Terang', 'interior/motif_terang.png', 0xffffff, 0.8),
   tanah: mat('Tanah', 'props/tanah.png', 0xffffff, 1),

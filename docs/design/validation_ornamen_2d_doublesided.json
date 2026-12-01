@@ -1,0 +1,83 @@
+{
+  "model": "atap.glb",
+  "file_bytes": 77628556,
+  "root_instances": 5,
+  "root_matrices_identical_to_previous": true,
+  "ornament_count": 4,
+  "ornaments": [
+    {
+      "node": "Ornamen_Tengah_Atap",
+      "parent": "atap",
+      "translation": [
+        0.0,
+        3.46,
+        -4.68
+      ],
+      "placement": "component-local main ridge plane",
+      "source": "01_Ornamen_Tengah_Atap(3).png",
+      "dimensions_m": {
+        "width": 7.8,
+        "height": 3.911036
+      },
+      "doubleSided": true,
+      "alphaMode": "BLEND"
+    },
+    {
+      "node": "Ornamen_Ujung_Kiri",
+      "parent": "atap",
+      "translation": [
+        -13.7,
+        3.46,
+        -4.68
+      ],
+      "placement": "component-local main ridge plane",
+      "source": "02_Ornamen_Ujung_Atap(2).png",
+      "dimensions_m": {
+        "width": 4.4,
+        "height": 3.484501
+      },
+      "doubleSided": true,
+      "alphaMode": "BLEND"
+    },
+    {
+      "node": "Ornamen_Ujung_Kanan",
+      "parent": "atap",
+      "translation": [
+        13.7,
+        3.46,
+        -4.68
+      ],
+      "placement": "component-local main ridge plane",
+      "source": "02b_Ornamen_Ujung_Atap_Mirror(1).png",
+      "dimensions_m": {
+        "width": 4.4,
+        "height": 3.484501
+      },
+      "doubleSided": true,
+      "alphaMode": "BLEND"
+    },
+    {
+      "node": "Ornamen_Depan_Horizontal",
+      "parent": "atap_usei_tengah",
+      "translation": [
+        0.0,
+        0.14,
+        7.5
+      ],
+      "placement": "component-local front fascia plane",
+      "source": "Ornamen_Depan_Horizontal.png",
+      "dimensions_m": {
+        "width": 3.4,
+        "height": 0.587695
+      },
+      "doubleSided": true,
+      "alphaMode": "BLEND"
+    }
+  ],
+  "replaced_front_crests_removed": true,
+  "double_sided_materials": true,
+  "embedded_images": 20,
+  "embedded_textures": 20,
+  "root_geometry_unchanged_by_this_adjustment": true,
+  "note": "Structural validation only; visual browser/Blender review remains user-side."
+}
