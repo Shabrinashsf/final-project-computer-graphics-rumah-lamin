@@ -128,10 +128,10 @@ test('contract: walkable components have col_ colliders', () => {
 });
 
 // ---- Assembly ----
-test('assembly: solves 123 instances (13 + 73 pillars + 16 support posts + 17 lamps + 4 statues) without errors', () => {
+test('assembly: solves 124 instances (13 + 73 pillars + 16 support posts + 18 lamps + 4 statues) without errors', () => {
   assert.deepEqual(solved.errors, []);
-  assert.equal(solved.instances.length, 123);
-  assert.equal(solved.instances.filter((i) => i.component === 'lampu').length, 17);
+  assert.equal(solved.instances.length, 124);
+  assert.equal(solved.instances.filter((i) => i.component === 'lampu').length, 18);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang_penyangga').length, 16);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang').length, 37, 'plain pillars inside');
   assert.equal(solved.instances.filter((i) => i.component === 'tiang_ukir').length, 36, 'carved figures on the outline');
@@ -170,7 +170,7 @@ test('world: walls sit on the deck, top at 4.8 (3 m walls), inside x ±15.1 / z 
 test('world: inner walls (dinding_dalam) stand at x = ±7, inside the outer walls', () => {
   const b = bounds('dinding_dalam');
   near(b.min.y, 1.8, 'inner wall base'); near(b.max.y, 4.8, 'inner wall top');
-  assert.ok(Math.abs(b.min.x + 7.05) < 0.01 && Math.abs(b.max.x - 7.05) < 0.01, `inner walls x ${b.min.x}..${b.max.x}`); // + motif panels 4 mm off the core
+  assert.ok(Math.abs(b.min.x + 7.0625) < 0.005 && Math.abs(b.max.x - 7.0625) < 0.005, `inner walls x ${b.min.x}..${b.max.x}`); // + the border bands (ground 6 mm, inlay 4 mm) on the core
   assert.ok(b.min.z >= -9.94 - EPS && b.max.z <= -0.06 + EPS, `inner wall z ${b.min.z}..${b.max.z}`);
 });
 
@@ -418,7 +418,7 @@ test('world: the support post has a curved bracket on each of its four sides, un
 // ---- Hanging lamps (lampu): left and right bracket tips of the 4-bracket posts, and the atang ----
 test('lamps: one under each left/right bracket tip of the tilong, dalam amin and middle usei posts', () => {
   const lamps = solved.instances.filter((i) => i.component === 'lampu');
-  const onPosts = lamps.filter((l) => l.id !== 'lampu_atang');
+  const onPosts = lamps.filter((l) => l.id !== 'lampu_atang' && l.id !== 'lampu_usei_tengah');
   assert.equal(onPosts.length, 16);
   for (const l of onPosts) {
     const [, group, n, side] = l.id.match(/^lampu_(dalam|usei)_(\d+)_(px|nx)$/) ?? [];
@@ -434,6 +434,13 @@ test('lamps: one under each left/right bracket tip of the tilong, dalam amin and
   assert.ok(!lamps.some((l) => l.id.includes('depan')), 'no lamps on the usei front row');
 });
 
+test('lamps: one lamp hangs from the raised middle tie beam of the usei (x 0, z 3.35) at the same height', () => {
+  const l = byId.lampu_usei_tengah;
+  const at = pos(l.matrix);
+  near(at.x, 0, 'usei lamp x'); near(at.z, 3.35, 'usei lamp z'); near(at.y, 4.8 - 0.26, 'usei lamp hook height');
+  assert.ok(bounds(l.id).min.y >= 1.8 + 2.0, 'less than 2 m headroom');
+});
+
 test('lamps: the atang lamp hangs from the middle atang tie beam at the same height', () => {
   const l = byId.lampu_atang;
   const at = pos(l.matrix);
@@ -442,9 +449,10 @@ test('lamps: the atang lamp hangs from the middle atang tie beam at the same hei
   near(cord.max.y, 4.8, 'cord hangs from the tie beam'); near(cord.min.y, 4.8 - 0.26, 'cord ends at the hook');
 });
 
-// ---- Railing motif (resource/models-raw/exterior/pagar-motif.glb, traced by tools/lib/motif-trace.mjs) ----
+// ---- Railing motif (parts/eksterior/raw/pagar-motif.glb, traced by tools/lib/motif-trace.mjs) ----
 import { traceMotif } from '../tools/lib/motif-trace.mjs';
-const motifSrc = traceMotif(new URL('../resource/models-raw/exterior/pagar-motif.glb', import.meta.url).pathname);
+import { plainGLB } from '../tools/lib/sketchfab.mjs';
+const motifSrc = traceMotif(await plainGLB(new URL('../parts/eksterior/raw/pagar-motif.glb', import.meta.url).pathname));   // the file may be Draco-compressed
 
 test('motif: the traced tile keeps its four colours, the proportions and a light triangle count', () => {
   assert.deepEqual(motifSrc.parts.map((p) => p.name).sort(), ['abu', 'emas', 'hijau', 'merah']);
