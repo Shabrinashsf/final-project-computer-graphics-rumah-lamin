@@ -37,7 +37,9 @@ SCALLOP_DEPTH = 0.105
 SCALLOP_SHOULDER = 0.075
 COURSE_RISE = 0.024        # 24 mm normal rise per course (18 mm tile + 6 mm shim)
 ROW_STAGGER = COLUMN_PITCH * 0.5  # 50% half-bond stagger between adjacent courses
-BEVEL_WIDTH = 0.0018       # 1.8 mm physical chamfer on visible perimeter
+BEVEL_WIDTH = 0.0          # chamfer off: 1.8 mm cannot be seen from the viewer and cost ~40% of all triangles
+BACKING_SIMPLIFY = 0.010   # m: hidden backing and shims follow the scallops only to within 4 mm (they sit behind the shingles)
+SCALLOP_STEPS = 3          # samples per scallop curve segment (5 gave 5 cm facets of no visible gain)
 BACKING_THICKNESS = 0.010  # retained as nominal substrate thickness reference
 BACKING_GAP = 0.001        # backing top sits 1 mm behind each course underside
 BACKING_BOTTOM = 0.000    # backing starts exactly at the component eave/support plane
@@ -123,13 +125,19 @@ def tile_polygon(cx=0.0, cy=0.0):
     lower = []
     ext = [anchors[0], *anchors, anchors[-1]]
     for i in range(1, len(ext)-2):
-        for j in range(5):
-            lower.append(catmull_rom(ext[i-1], ext[i], ext[i+1], ext[i+2], j/5))
+        for j in range(SCALLOP_STEPS):
+            lower.append(catmull_rom(ext[i-1], ext[i], ext[i+1], ext[i+2], j/SCALLOP_STEPS))
     lower.append(anchors[-1])
     points = [(cx+x, cy+y) for x, y in lower]
     points.extend([(cx+w/2, cy+TILE_L), (cx-w/2, cy+TILE_L)])
     poly = Polygon(points)
     return poly if poly.is_valid else poly.buffer(0)
+
+
+def lite(poly):
+    """Coarser outline for the hidden backing and shim solids (keeps topology, drops scallop detail)."""
+    out = poly.simplify(BACKING_SIMPLIFY, preserve_topology=True)
+    return out if isinstance(out, Polygon) and not out.is_empty else poly
 
 
 def tile_uv(x, y, cx, cy):
@@ -353,7 +361,7 @@ def add_slope(meshes, trim_mesh, origin, uaxis, vaxis, umin, umax, slope_len,
             if poly.area <= 1e-8:
                 continue
             append_solid_polygon(
-                trim_mesh, poly, origin, uaxis, vaxis, naxis,
+                trim_mesh, lite(poly), origin, uaxis, vaxis, naxis,
                 BACKING_BOTTOM, backing_height, (0.0, 0.0), False
             )
             backing_area_sum += poly.area
@@ -390,7 +398,7 @@ def add_slope(meshes, trim_mesh, origin, uaxis, vaxis, umin, umax, slope_len,
                 if poly.area <= 1e-8:
                     continue
                 append_solid_polygon(
-                    trim_mesh, poly, origin, uaxis, vaxis, naxis,
+                    trim_mesh, lite(poly), origin, uaxis, vaxis, naxis,
                     base_z, shim_height, (0.0, 0.0), False
                 )
                 shim_area_sum += poly.area

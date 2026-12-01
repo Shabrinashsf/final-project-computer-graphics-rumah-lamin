@@ -17,7 +17,7 @@
 // Origin = bottom centre on the deck. Height H = floor to the tie beams (wall-top level).
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MAT, boxFromMin, collider, anchor, group, meterUVs } from '../lib/geom.mjs';
+import { MAT, boxFromMin, collider, anchor, group, meterUVs, simplify } from '../lib/geom.mjs';
 
 export const PENYANGGA = {
   half: 0.11,       // shaft half width (0.22 m square); the railing's top rail butts into it
@@ -214,7 +214,8 @@ function kaki() {
   const carved = [];
   for (const deg of [0, 90, 180, 270]) carved.push(...rotateY(relief, deg));
   for (const m of carved) m.material = UKIR;
-  return [merge('tiang_penyangga_kaki', bg), merge('tiang_penyangga_kaki_ukir', carved)];
+  // the relief is 16k triangles as modelled; a third of that looks the same at viewing distance
+  return [merge('tiang_penyangga_kaki', bg), simplify(merge('tiang_penyangga_kaki_ukir', carved), 0.3, 0.003)];
 }
 
 // ---------------- siku: curved bracket towards +x, rotated for the other sides ----------------

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { readGLB } from './lib/glb-reader.mjs';
 import { mergeGLBs } from './lib/glb-merge.mjs';
+import { compressGLB } from './lib/glb-compress.mjs';
 import { solveAssembly } from '../src/assembly/solve.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -18,6 +19,7 @@ export function loadManifest() {
   return JSON.parse(fs.readFileSync(path.join(ROOT, 'src/assembly/manifest.json'), 'utf8'));
 }
 
+export const COMPRESS_ABOVE = 4_000_000;
 export const areaOf = (src) => src.split('/')[0];
 
 export function buildModels(outDir = MODEL_DIR, manifest = loadManifest()) {
@@ -47,6 +49,8 @@ export function buildModels(outDir = MODEL_DIR, manifest = loadManifest()) {
 // pathToFileURL: a plain `file://${argv[1]}` never matches on Windows (backslashes, drive letter).
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   for (const [area, r] of Object.entries(buildModels())) {
-    console.log(`public/model/${area}.glb: ${r.instances} instances, ${r.meshes} meshes, ${r.bytes} bytes`);
+    // big areas (the shingle roof) are meshopt-compressed; the viewer decodes them on load
+    const c = r.bytes > COMPRESS_ABOVE ? await compressGLB(path.join(MODEL_DIR, `${area}.glb`)) : null;
+    console.log(`public/model/${area}.glb: ${r.instances} instances, ${r.meshes} meshes, ${c ? c.after : r.bytes} bytes${c ? ` (meshopt, was ${c.before})` : ''}`);
   }
 }

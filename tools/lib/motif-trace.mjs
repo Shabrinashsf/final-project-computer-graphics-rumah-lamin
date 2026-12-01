@@ -15,7 +15,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 
 export const MOTIF = {
   pix: 0.0015,    // bitmap resolution (m per pixel)
-  eps: 1.5,       // outline simplification tolerance (pixels) = 2.3 mm
+  eps: 3,         // outline simplification tolerance (pixels) = 4.5 mm (1.5 doubled the triangles for no visible gain)
   minArea: 10,    // regions smaller than this (pixels) are dropped (specks)
   minPixels: 400, // a colour covering less than this (pixels, about 1 cm2) is dropped altogether
   depth: 0.02,    // tile thickness (m) of the simplified asset (the source is 5 cm)

@@ -5,13 +5,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Box3, Vector3 } from 'three';
-import { buildModels, loadManifest, MODEL_DIR, areaOf } from '../tools/build-models.mjs';
+import { buildModels, loadManifest, MODEL_DIR, areaOf, COMPRESS_ABOVE } from '../tools/build-models.mjs';
+import { compressGLB } from '../tools/lib/glb-compress.mjs';
 import { readModel } from '../tools/lib/glb-reader.mjs';
 import { checkAssembly } from '../src/assembly/check.js';
 
 const manifest = loadManifest();
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'models-'));
-buildModels(tmp, manifest);
+const built = buildModels(tmp, manifest);
+// the big areas are shipped meshopt-compressed (npm run build:models does the same)
+for (const [area, r] of Object.entries(built)) if (r.bytes > COMPRESS_ABOVE) await compressGLB(path.join(tmp, `${area}.glb`));
 
 const EXPECTED = {
   eksterior: ['lantai', 'dinding_luar', 'pagar', 'tangga_kiri', 'tangga_kanan'],

@@ -1,6 +1,9 @@
 // Shared building blocks for component generators.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MeshoptSimplifier } from 'meshoptimizer';
+
+await MeshoptSimplifier.ready;
 
 // ---- Materials (one shared instance per name; textures live in public/textures/<area>) ----
 // extra: { normal, mr, tile } — normal map file, glTF metallic-roughness map file (roughness in
@@ -187,4 +190,23 @@ export function beam(name, material, p0, p1, w, h, hang = false) {
   if (inYZ) m.rotation.x = Math.atan2(-d.y, d.z);
   else m.rotation.z = Math.atan2(d.y, d.x);
   return m;
+}
+
+// Fewer triangles for a detailed carving (relief scrolls, leaves, balls): meshoptimizer collapses
+// edges while the surface moves less than `error` metres, down to `ratio` of the triangles. The
+// mesh is welded first (UV and normal seams kept), so the result is indexed as well.
+export function simplify(mesh, ratio = 0.4, error = 0.002) {
+  const src = (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry).clone();
+  src.deleteAttribute('normal');          // weld across hard-edge normal splits; recomputed below
+  const g = mergeVertices(src, 1e-5);
+  const pos = g.attributes.position.array;
+  const idx = Uint32Array.from(g.index.array);
+  const target = Math.floor((idx.length / 3) * ratio) * 3;
+  // positions only: with the normals weighted, the thin relief tubes (normals turning all the way
+  // round in a few mm) hardly simplify at all. Their normals are recomputed after.
+  const [out] = MeshoptSimplifier.simplify(idx, pos, 3, target, error, ['ErrorAbsolute', 'Permissive']);
+  g.setIndex(new THREE.BufferAttribute(out, 1));
+  g.computeVertexNormals();
+  mesh.geometry = g;
+  return mesh;
 }

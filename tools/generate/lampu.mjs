@@ -8,7 +8,7 @@
 // anchor_cahaya marks the light centre: the viewer puts a point light there.
 // The lantern does not cast shadows, so its own light is not blocked by its panels.
 import * as THREE from 'three';
-import { MAT, meterUVs, cylinder, boxFromMin, anchor, merge, group } from '../lib/geom.mjs';
+import { MAT, meterUVs, cylinder, boxFromMin, anchor, merge, group, simplify } from '../lib/geom.mjs';
 
 const R = 0.15;            // hexagon radius (corner posts)
 const BODY = [-0.16, -0.44]; // body top / bottom (y)
@@ -73,7 +73,7 @@ export function lampu() {
   // glowing core (seen through the piercings)
   const core = cylinder('lampu_cahaya', MAT.lampuCahaya, 0.11, h - 0.03, 0, yMid, 0, 6);
 
-  const kayu = merge('lampu_kayu', wood);
+  const kayu = simplify(merge('lampu_kayu', wood), 0.5, 0.002);
   for (const m of [kayu, core]) m.userData.castShadow = false;
   return group('lampu', kayu, core,
     anchor('anchor_gantung', 0, 0, 0),

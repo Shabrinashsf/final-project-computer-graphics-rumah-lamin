@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readGLB } from './lib/glb-reader.mjs';
 import { mergeGLBs } from './lib/glb-merge.mjs';
+import { compressGLB } from './lib/glb-compress.mjs';
 import { solveAssembly } from '../src/assembly/solve.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -35,4 +36,5 @@ const roofInstances = instances
   }));
 
 const result = mergeGLBs(MODEL, roofInstances, 'rumah-lamin build-models (atap)');
-console.log(`public/model/atap.glb: ${result.instances} instances, ${result.meshes} meshes, ${result.bytes.toLocaleString()} bytes`);
+const c = await compressGLB(MODEL);
+console.log(`public/model/atap.glb: ${result.instances} instances, ${result.meshes} meshes, ${c.after.toLocaleString()} bytes (meshopt, was ${c.before.toLocaleString()})`);

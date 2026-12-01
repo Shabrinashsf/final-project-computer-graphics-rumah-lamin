@@ -1,7 +1,9 @@
 // Loads the area models (public/model/<area>.glb). Every top-level node of a model is one
 // instance; its extras ({ component, placeholder }) end up in userData via GLTFLoader.
 import { Box3, Group, InstancedMesh, Matrix4, Vector3 } from 'three';
+import { chunkBigMeshes } from './chunk.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import manifest from '../assembly/manifest.json';
 
 // Anchors and mesh bounds of one instance, relative to the instance node.
@@ -25,6 +27,7 @@ function analyse(inst) {
 
 export async function assemble() {
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);   // the roof model is meshopt-compressed (tools/lib/glb-compress.mjs)
   const loadErrors = [];
   const root = new Group();
   root.name = 'rumah_lamin';
@@ -61,6 +64,8 @@ export async function assemble() {
     inst.userData.component = inst.name;
   }
 
+  const chunks = chunkBigMeshes(root);
+
   // col_* meshes: hidden, world boxes collected for walking. Everything else casts/receives shadows.
   const colliders = [];
   root.traverse((n) => {
@@ -71,7 +76,9 @@ export async function assemble() {
       colliders.push(new Box3().copy(n.geometry.boundingBox).applyMatrix4(n.matrixWorld));
     } else {
       n.castShadow = n.userData.castShadow !== false; // a node may opt out (extras.castShadow = false)
-      n.receiveShadow = true;
+      // The shingle roof covers most of the screen from outside: it does not receive shadows (a
+      // shadow lookup per light per pixel), which nobody can see on it, only pay for.
+      n.receiveShadow = !n.userData.bigMesh;
     }
   });
   // lamp light points (anchor_cahaya of every lampu instance), read before instancing
@@ -87,7 +94,7 @@ export async function assemble() {
   const lampCores = [];
   root.traverse((n) => { if (n.isMesh && n.name.startsWith('lampu_cahaya')) lampCores.push(n); });
 
-  return { manifest, root, instanceGroups, instances, solveErrors: [], parts, colliders, loadErrors, instanced, lamps, lampCores };
+  return { manifest, root, instanceGroups, instances, solveErrors: [], parts, colliders, loadErrors, instanced, lamps, lampCores, chunks };
 }
 
 // GPU instancing: visible meshes that share one geometry and material (deck pillars, support posts,

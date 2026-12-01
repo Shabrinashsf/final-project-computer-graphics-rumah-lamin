@@ -298,6 +298,17 @@ async function runBench(n) {
     if (f === 'sun0') sun.castShadow = false;
     if (f === 'fog0') scene.fog = null;
     if (f === 'hemi0') hemi.intensity = 0;
+    // roof0 hides the roof, roofrecv0 / roofcast0 stop it receiving / casting shadows
+    if (f.startsWith('roof')) scene.traverse((o) => {
+      if (!o.isMesh) return;
+      for (let a = o; a; a = a.parent) {
+        if (!String(a.userData?.component ?? '').startsWith('atap')) continue;
+        if (f === 'roof0') o.visible = false;
+        if (f === 'roofrecv0') o.receiveShadow = false;
+        if (f === 'roofcast0') o.castShadow = false;
+        break;
+      }
+    });
     scene.traverse((o) => {
       if (!o.isMesh) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {

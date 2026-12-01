@@ -48,3 +48,13 @@ Elevasi kursus bersifat kumulatif sepanjang bidang miring. Atap utama memiliki 1
 - Source parts: `parts/atap/`; model runtime: `public/model/atap.glb`; modul reusable: `resource/roof/sirap_modul_3d.glb`. Ornamen 2D double-sided disimpan di dalam source component GLB agar `npm run build:models` dan pengujian menghasilkan model yang sama.
 
 Empat aset ornamen 2D double-sided (crest tengah, crest ujung kiri/kanan, dan panel depan tiga pengulangan) terintegrasi ke source component `atap` dan `atap_usei_tengah`. Lisplang bermotif belum menjadi bagian dari generator ini.
+
+## Optimasi untuk web
+
+Versi awal atap = 1,05 juta segitiga dan 75 MB. Sekarang 0,36 juta segitiga (-66%) dan 13,8 MB (-82%).
+
+- Bevel 1,8 mm dimatikan (`BEVEL_WIDTH = 0`): tidak terlihat dari viewer, tetapi memakan ±40% segitiga.
+- Kurva scallop disampel 3 titik per segmen (`SCALLOP_STEPS`), dulu 5.
+- Backing dan shim yang tersembunyi di belakang sirap memakai outline yang disederhanakan 10 mm (`BACKING_SIMPLIFY`).
+- `public/model/atap.glb` dikompresi lossless dengan `EXT_meshopt_compression` (`tools/lib/glb-compress.mjs`, otomatis untuk area > 4 MB di `npm run build:models` dan `npm run gen:roof`). Viewer memakai `MeshoptDecoder` di `src/viewer/assemble.js`.
+- Source `parts/atap/*.glb` tetap tidak terkompresi supaya bisa dirakit ulang oleh `glb-merge`.

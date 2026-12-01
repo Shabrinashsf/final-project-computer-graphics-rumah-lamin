@@ -6,7 +6,7 @@
 //   tiang:      footprint radius ≤ 0.2,  collider col_tiang      x/z ±0.16
 //   tiang_ukir: footprint radius ≤ 0.28, collider col_tiang_ukir x/z ±0.2
 import * as THREE from 'three';
-import { MAT, meterUVs, cylinder, boxFromMin, collider, anchor, merge, group } from '../lib/geom.mjs';
+import { MAT, meterUVs, cylinder, boxFromMin, collider, anchor, merge, group, simplify } from '../lib/geom.mjs';
 
 export const TIANG_H = 1.6;
 
@@ -148,7 +148,7 @@ export function tiangUkir() {
   wood.push(boxFromMin('capital', W, -0.24, 1.5, -0.24, 0.24, TIANG_H, 0.24));
   wood.push(boxFromMin('capital_lip', W, -0.21, 1.47, -0.21, 0.21, 1.5, 0.21));
 
-  const body = merge('tiang_ukir_body', wood);
+  const body = simplify(merge('tiang_ukir_body', wood), 0.5, 0.003);
   const accent = merge('tiang_ukir_accent', dark);
   // under the deck in its shadow anyway: skip the figures in the shadow pass (there are 86 of them)
   body.userData.castShadow = false;
