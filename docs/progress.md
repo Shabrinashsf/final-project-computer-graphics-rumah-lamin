@@ -24,7 +24,7 @@ Done:
   on them, round-pole handrails.
 - **Floor plan applied** ([design/denah-rumah-lamin.png](design/denah-rumah-lamin.png)): walls
   3 m high (was 3.5; the roof frame and roofs moved down with them), stairs 1.3 × 2.28 m at the
-  two front corners (x = ±13.75), one pamen matai window in the middle of the front wall
+  two front corners (x = ±13.75), the middle of the front wall closed (the pamen matai window was removed)
   (0.8 × 1.2, sill 0.6) and no other windows. Walk mode now starts at the foot of the left stair.
 
 Open structural issues (all areas): see [audit-structure.md](audit-structure.md) (S1–S13).
@@ -40,7 +40,7 @@ Next:
 
 ## Interior & app foundation (Shab)
 
-Inner walls, interior posts and the full roof frame (rangka) are generated; the viewer,
+Inner walls, support posts (one `tiang_penyangga` asset, in the house and the usei), hanging lanterns with their lights (17, `lampu`) and the roof frame (rangka) are generated; the viewer,
 hotspots and per-area model build are in place.
 
 ## Roof & ornaments (Aqil)
