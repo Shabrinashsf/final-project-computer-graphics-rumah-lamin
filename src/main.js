@@ -11,12 +11,16 @@ import { runCheck } from './viewer/report.js';
 import { loadHotspots, makeHotspotMarkers, pickHotspot } from './viewer/hotspots.js';
 import { PLAYER, createPlayerState, stepPlayer } from './walk/collision.js';
 import { createFlashlight, setFlashlight } from './walk/flashlight.js';
+import { createGovernor } from './viewer/perf.js';
+import { LAMP, createLampLights, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
 
 const app = document.getElementById('app');
 const $ = (id) => document.getElementById(id);
 
-const renderer = new WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// High-DPI screens are capped at 1.5x: 2x is 78 % more pixels for hardly any visible gain. 'high-performance'
+// asks laptops with two GPUs for the discrete one.
+const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = SRGBColorSpace;
 renderer.toneMapping = ACESFilmicToneMapping;
@@ -33,16 +37,30 @@ const camera = new PerspectiveCamera(60, window.innerWidth / window.innerHeight,
 camera.position.set(28, 14, 32);
 scene.add(camera); // so lights attached to the camera (flashlight) are part of the scene
 
-scene.add(new HemisphereLight(0xcfe8ff, 0x6b5b45, 1.0));
+const hemi = new HemisphereLight(0xcfe8ff, 0x6b5b45, 1.0);
+scene.add(hemi);
 const sun = new DirectionalLight(0xfff1d6, 2.6);
 sun.position.set(25, 40, 30);
 sun.target.position.set(0, 2, -3);
 sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.mapSize.set(2048, 2048);   // 3 cm per texel over the 64 m x 48 m the house covers; 4096 would be 64 MB of video memory
 Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 24, bottom: -24, near: 1, far: 120 });
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
+sun.shadow.autoUpdate = false; // the house is static: render the sun's shadow map only when something changes
 scene.add(sun, sun.target);
+
+// Day / night. At night the sky goes dark, the sun becomes a dim blue moon and the lanterns carry the light.
+const SKY = { day: { sky: 0x87ceeb, hemi: 1.0, sun: 2.6, sunColor: 0xfff1d6, exposure: 1.0 }, night: { sky: 0x0b1226, hemi: 0.18, sun: 0.35, sunColor: 0x9fb6ff, exposure: 1.3 } };
+function setNight(on) {
+  const s = on ? SKY.night : SKY.day;
+  scene.background.set(s.sky);
+  scene.fog.color.set(s.sky);
+  hemi.intensity = s.hemi;
+  sun.intensity = s.sun;
+  sun.color.set(s.sunColor);
+  renderer.toneMappingExposure = s.exposure;
+}
 
 const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.target.set(0, 3, -3);
@@ -75,6 +93,8 @@ flashBtn.addEventListener('click', () => {
 
 function setMode(walk) {
   walking = walk;
+  needsRender = true;
+  governor?.reset();
   if (walk) {
     savedOrbit = { pos: camera.position.clone(), target: orbit.target.clone() };
     orbit.enabled = false;
@@ -148,9 +168,39 @@ function updateWalk(dt) {
   camera.position.set(player.position.x, player.position.y + PLAYER.eye, player.position.z);
 }
 
+// ---------------------------------------------------------------- performance
+// If frames stay slow the viewer lowers its own quality, one step per second or so: first the lamp
+// shadows (the biggest saving), then the resolution. ?perf=off keeps it from doing that (for benchmarks).
+function setResolution(ratio) {
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  needsRender = true;
+}
+const governor = params0().get('perf') === 'off' ? { tick: () => null, reset() {} } : createGovernor([
+  { name: 'lamp shadows off', applicable: () => $('opt-lamp-shadows').checked, apply: () => { $('opt-lamp-shadows').checked = false; applyOptions(); } },
+  { name: 'resolution 1x', applicable: () => renderer.getPixelRatio() > 1, apply: () => setResolution(1) },
+  { name: 'resolution 0.75x', applicable: () => renderer.getPixelRatio() > 0.75, apply: () => setResolution(0.75) },
+]);
+function showAuto({ step, avg }) {
+  let el = $('auto-info');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'auto-info'; el.className = 'dim';
+    checkEl.appendChild(el);
+  }
+  el.textContent = `Auto: ${step} (frames took ${avg.toFixed(0)} ms on average)`;
+  governor.reset();
+}
+function params0() { return new URLSearchParams(location.search); }
+
 // ---------------------------------------------------------------- load
 const checkEl = $('check');
+let needsRender = true;   // set by anything that changes the picture; the loop renders once and clears it
 let placeholderGroups = [];
+let lampLights = [];
+let lanternCount = 0;
+let lampPositions = [];
+let lampCores = [];
 let helpers = {};
 let highlightEntries = [];
 
@@ -169,6 +219,10 @@ async function load() {
   }
   scene.add(asm.root);
   colliders = asm.colliders;
+  lampLights = createLampLights(scene, asm.lamps);
+  lampCores = asm.lampCores;
+  lanternCount = asm.lamps.length;
+  lampPositions = asm.lamps;
   placeholderGroups = asm.instanceGroups.filter((g) => g.userData.placeholder);
   highlightEntries = preparePlaceholderMaterials(asm.instanceGroups);
   helpers = {
@@ -181,10 +235,16 @@ async function load() {
   hotspotGroup = makeHotspotMarkers(hs.hotspots);
   scene.add(hotspotGroup);
   runCheck(asm, checkEl);
+  window.__ready = true;
+  const lampLine = document.createElement('div');
+  lampLine.className = 'dim';
+  lampLine.id = 'lamp-info';
+  checkEl.appendChild(lampLine);
   applyOptions();
 }
 
 function applyOptions() {
+  needsRender = true;
   const showPh = $('opt-placeholders').checked;
   placeholderGroups.forEach((g) => (g.visible = showPh));
   if (helpers.colliders) helpers.colliders.visible = $('opt-colliders').checked;
@@ -192,28 +252,138 @@ function applyOptions() {
   if (hotspotGroup) hotspotGroup.visible = $('opt-hotspots').checked;
   if (!$('opt-hotspots').checked) showHotspot(null);
   setHighlight(highlightEntries, $('opt-highlight').checked);
+  setNight($('opt-night').checked);
+  setLamps(lampLights, lampCores, { on: $('opt-lamps').checked, shadows: $('opt-lamp-shadows').checked, night: $('opt-night').checked });
+  refreshShadows([sun, ...lampLights]); // visible geometry may have changed (placeholders)
+  const li = $('lamp-info');
+  if (li) li.textContent = `Lamps: ${lanternCount} lanterns, ${lampLights.length} lights, ${shadowCount(lampLights)} casting shadows`;
 }
-['opt-placeholders', 'opt-hotspots', 'opt-colliders', 'opt-anchors', 'opt-highlight'].forEach((id) => {
+['opt-placeholders', 'opt-hotspots', 'opt-colliders', 'opt-anchors', 'opt-highlight', 'opt-night', 'opt-lamps', 'opt-lamp-shadows'].forEach((id) => {
   $(id).addEventListener('change', () => {
     applyOptions();
     $(id).blur(); // keep F / Space going to the page
   });
 });
 
+// URL options (handy for demos and screenshots): ?night starts in night mode;
+// ?cam=x,y,z&look=x,y,z places the orbit camera.
+const params = new URLSearchParams(location.search);
+if (params.has('night')) $('opt-night').checked = true;
+if (params.get('placeholders') === '0') $('opt-placeholders').checked = false;
+if (params.get('lamps') === '0') $('opt-lamps').checked = false;
+if (params.get('lampshadows') === '0') $('opt-lamp-shadows').checked = false;
+if (params.get('shadowzones')) LAMP.shadowZones = params.get('shadowzones').split(',');
+if (params.get('merge') === '0') LAMP.merge = false;
+const vec = (s) => (s ? s.split(',').map(Number) : null);
+const camAt = vec(params.get('cam')), lookAt = vec(params.get('look'));
+if (camAt?.length === 3) camera.position.set(...camAt);
+if (lookAt?.length === 3) orbit.target.set(...lookAt);
+orbit.update();
+// ?bench=N renders N frames back to back after loading and shows the average cost per frame in the HUD
+// (for comparing settings: software rendering in a headless browser is dominated by pixel work,
+// which is exactly what the lights and shadows add).
+async function runBench(n) {
+  while (!window.__ready) await new Promise((r) => setTimeout(r, 100));
+  renderer.setAnimationLoop(null);   // nothing else may render while we measure
+  await new Promise((r) => setTimeout(r, 300));
+  applyOptions();
+  const gl = renderer.getContext();
+  // ?clock=<url> returns a real wall-clock time in ms: a headless browser started with
+  // --virtual-time-budget fakes performance.now(), so the benchmark asks a server for the time.
+  const clock = params.get('clock');
+  const now = clock ? async () => Number(await (await fetch(clock, { cache: 'no-store' })).text()) : async () => performance.now();
+  // ?dbg=a,b,c switches individual costs off to see what each one is worth: sun0 (no sun shadow),
+  // fog0, hemi0, pbr0 (plain materials without normal/roughness maps), tex0 (no colour textures)
+  for (const f of (params.get('dbg') ?? '').split(',').filter(Boolean)) {
+    if (f === 'sun0') sun.castShadow = false;
+    if (f === 'fog0') scene.fog = null;
+    if (f === 'hemi0') hemi.intensity = 0;
+    scene.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (f === 'pbr0') { m.normalMap = null; m.roughnessMap = null; m.metalnessMap = null; m.needsUpdate = true; }
+        if (f === 'tex0') { m.map = null; m.needsUpdate = true; }
+      }
+    });
+  }
+  const px = new Uint8Array(4);
+  const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // reading a pixel waits until the GPU has finished
+  const measure = async (frames) => {
+    renderer.render(scene, camera); sync();                    // warm-up: compiles the shaders
+    renderer.info.reset();
+    const t0 = await now();
+    for (let i = 0; i < frames; i++) renderer.render(scene, camera);
+    sync();
+    return ((await now()) - t0) / frames;
+  };
+  const show = (id, text) => {
+    const d = document.createElement('div');
+    d.id = id; d.className = 'dim'; d.textContent = text;
+    checkEl.appendChild(d);
+  };
+  // ?matrix=R measures several lamp set-ups one after the other, R rounds, and reports the median of
+  // each relative to "lamps off". Measuring them in turn in one page keeps a changing machine load
+  // (turbo, other programs) from favouring one of them.
+  const rounds = Number(params.get('matrix') || 0);
+  if (rounds) {
+    const ALL = ['tilong', 'amin'];
+    const configs = [
+      { name: 'A lamps off', lamps: false },
+      { name: 'B old: 17 lights, no shadows', merge: false, shadows: false },
+      { name: 'C old: 17 lights + 8 shadow maps', merge: false, zones: ALL },
+      { name: 'D new: 7 lights, no shadows', shadows: false },
+      { name: 'E new default: 7 lights + 2 shadow maps', zones: ['tilong'] },
+      { name: 'F new: 7 lights + 4 shadow maps', zones: ALL },
+    ];
+    const times = configs.map(() => []);
+    for (let r = 0; r < rounds; r++) {
+      for (const [i, c] of configs.entries()) {
+        for (const l of lampLights) { scene.remove(l); l.shadow?.map?.dispose(); l.dispose?.(); }
+        LAMP.merge = c.merge ?? true;
+        LAMP.shadowZones = c.zones ?? ['tilong'];
+        lampLights = createLampLights(scene, lampPositions);
+        $('opt-lamps').checked = c.lamps !== false;
+        $('opt-lamp-shadows').checked = c.shadows !== false;
+        applyOptions();
+        times[i].push(await measure(n));
+      }
+    }
+    const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    const base = med(times[0]);
+    show('bench', 'bench ' + configs.map((c, i) => `${c.name}: ${med(times[i]).toFixed(0)} ms (${(med(times[i]) / base * 100).toFixed(0)}%) [${times[i].map((t) => t.toFixed(0)).join(' ')}]`).join(' | '));
+    return;
+  }
+  const ms = await measure(n);
+  show('bench', `bench ${ms.toFixed(1)} ms/frame over ${n} frames, ${renderer.info.render.calls / n} draw calls, ${Math.round(renderer.info.render.triangles / n / 1000)}k triangles`);
+  return ms;
+}
+if (params.has('bench')) runBench(Math.max(1, Number(params.get('bench')) || 5));
 load();
 
 // ---------------------------------------------------------------- loop / resize
 window.addEventListener('resize', () => {
+  needsRender = true;
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// Render only when something changed: while walking (the camera is always moving), while the orbit
+// camera moves or is still gliding to a stop (damping), and after an option, size or mode change.
+// A still scene costs nothing, which also keeps a laptop cool and quiet.
 let last = performance.now();
+let lastRender = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  if (walking) updateWalk(dt);
-  else orbit.update();
+  let draw = needsRender;
+  if (walking) { updateWalk(dt); draw = true; }
+  else if (orbit.update()) draw = true;
+  if (!draw) return;
+  needsRender = false;
   renderer.render(scene, camera);
+  const gap = lastRender ? now - lastRender : 0;    // time since the previous rendered frame
+  lastRender = now;
+  const hit = governor.tick(gap);
+  if (hit) showAuto(hit);
 });
