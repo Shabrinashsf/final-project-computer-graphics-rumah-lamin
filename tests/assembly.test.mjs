@@ -129,9 +129,9 @@ test('contract: walkable components have col_ colliders', () => {
 });
 
 // ---- Assembly ----
-test('assembly: solves 151 instances (13 + 73 pillars + 16 support posts + 18 lamps + 27 benches + 4 statues) without errors', () => {
+test('assembly: solves 183 instances (13 + 73 pillars + 16 support posts + 18 lamps + 27 benches + 32 furniture + 4 statues) without errors', () => {
   assert.deepEqual(solved.errors, []);
-  assert.equal(solved.instances.length, 151);
+  assert.equal(solved.instances.length, 183);
   assert.equal(solved.instances.filter((i) => i.component === 'lampu').length, 18);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang_penyangga').length, 16);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang').length, 37, 'plain pillars inside');
@@ -636,4 +636,54 @@ test('walk: through the right front door as well (the open leaf does not block i
   const { s } = walk({ x: 6.25, y: 1.8, z: 5 }, { forward: 1 }, 6);
   near(s.position.y, 1.8, 'floor height');
   near(s.position.z, -9.94 + 0.3, 'stopped at back wall inner face + radius');
+});
+
+// ---- Furniture of the two side rooms (tools/generate/tata-ruang.mjs) ----
+test('furniture: each side room has 6 single beds, 2 camp beds, 3 cabinets, 2 chests, a mat with a desk and a chair; the left room mirrors the right', () => {
+  const count = (part, side) => solved.instances.filter((i) => i.component === part && i.id.startsWith(`${part}_${side}_`)).length;
+  const per = { single_bed: 6, camp_bed: 2, cabinet: 3, chest: 2, mat: 1, table: 1, chair: 1 };
+  for (const side of ['kiri', 'kanan']) for (const [part, n] of Object.entries(per)) assert.equal(count(part, side), n, `${part} ${side}`);
+  for (const i of solved.instances.filter((j) => j.id.match(/_(kiri|kanan)_\d+$/) && j.id.match(/^(single_bed|camp_bed|cabinet|chest|mat|table|chair)_/))) {
+    const m = i.id.match(/^(.*)_(kiri|kanan)_(\d+)$/);
+    if (m[2] !== 'kiri') continue;
+    const twin = byId[`${m[1]}_kanan_${m[3]}`];
+    const a = pos(i.matrix), b = pos(twin.matrix);
+    near(a.x, -b.x, `${i.id} mirrors ${twin.id} in x`); near(a.z, b.z, `${i.id} z`); near(a.y, b.y, `${i.id} y`);
+  }
+});
+
+test('furniture: every piece stays inside its room, clear of the doorway aisle and the support post, and the beds have their heads to the outer wall', () => {
+  const furniture = solved.instances.filter((i) => i.id.match(/^(single_bed|camp_bed|cabinet|chest|mat|table|chair)_(kiri|kanan)_\d+$/));
+  for (const i of furniture) {
+    const b = bounds(i.id), kanan = i.id.includes('_kanan_');
+    const lo = kanan ? 7.1 : -14.9, hi = kanan ? 14.9 : -7.1;
+    assert.ok(b.min.x >= lo - 0.005 && b.max.x <= hi + 0.005, `${i.id} x ${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)}`);
+    assert.ok(b.min.z >= -9.9 && b.max.z <= -0.1, `${i.id} z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}`);
+    // the 1.2 m aisle from the doorway (x ±7, z -5) to the post (x ±11, z -5): nothing taller than the mat inside it
+    if (i.component !== 'mat') {
+      const inAisle = b.min.x < (kanan ? 10.7 : -7.0) && b.max.x > (kanan ? 7.0 : -10.7) && b.min.z < -4.4 && b.max.z > -5.6;
+      assert.ok(!inAisle, `${i.id} blocks the aisle to the post`);
+    }
+  }
+  const front = (i) => new Vector3(0, 0, 1).transformDirection(i.matrix);
+  // beds: three with the head to the outer wall (feet towards the room), three with the head to the back wall
+  const beds = furniture.filter((j) => j.component === 'single_bed');
+  for (const side of ['kiri', 'kanan']) {
+    const mine = beds.filter((b) => b.id.includes(`_${side}_`)), sx = side === 'kanan' ? 1 : -1;
+    const toRoom = mine.filter((b) => front(b).distanceTo(new Vector3(-sx, 0, 0)) < 1e-6);
+    const fromBack = mine.filter((b) => front(b).distanceTo(new Vector3(0, 0, 1)) < 1e-6);
+    assert.equal(toRoom.length, 3, `${side}: beds with the head to the outer wall`);
+    assert.equal(fromBack.length, 3, `${side}: beds with the head to the back wall`);
+    for (const b of toRoom) near(Math.abs(pos(b.matrix).x), 13.75, `${b.id} x`);
+    for (const b of fromBack) near(pos(b.matrix).z, -8.75, `${b.id} z`);
+  }
+});
+
+test('furniture: the chair stands at the desk, facing it', () => {
+  for (const side of ['kiri', 'kanan']) {
+    const chair = byId[`chair_${side}_01`], desk = byId[`table_${side}_01`];
+    const toDesk = pos(desk.matrix).sub(pos(chair.matrix)).setY(0).normalize();
+    const f = new Vector3(0, 0, 1).transformDirection(chair.matrix);
+    assert.ok(f.distanceTo(toDesk) < 1e-6, `chair_${side}_01 faces ${f.toArray().map((v) => v.toFixed(2))}, the desk is at ${toDesk.toArray().map((v) => v.toFixed(2))}`);
+  }
 });

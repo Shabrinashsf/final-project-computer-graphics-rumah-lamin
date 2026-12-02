@@ -248,7 +248,7 @@ at night only; by day they keep a faint glow (5 cd).
 Every lantern glows (emissive core), but in a forward renderer each real light costs every pixel, so the 18
 lanterns share **8 lights**, one per room half, at the centroid of their lanterns with the summed intensity
 (tilong kiri/kanan, amin kiri/kanan, usei kiri/kanan/tengah, atang; positions from the `anchor_cahaya` nodes of the
-lampu instances, `src/viewer/lamps.js`). Every room's lights cast shadows by default (a point-light shadow is six
+lampu instances, `src/viewer/lamps.js`). The closed rooms' lights (5) cast shadows by default, the open usei's 3 do not (a point-light shadow is six
 extra depth renders and five more texture reads per pixel, so the governor turns them off if frames get slow); they also keep each
 room's light from leaking through the walls. Pick rooms: `?shadowzones=tilong,amin`. One lantern hangs under the raised middle tie beam of the usei (`anchor_lampu_usei`, x 0, z 3.35; its own light `cahaya_usei_tengah`). The house is static, so the sun's and
 the lamps' shadow maps are rendered once and again only when the visible geometry or the lights change; only the
@@ -315,3 +315,24 @@ Six benches on the deck top, anchored on the lantai (`anchor_bench_kiri_NN`, `_k
 - along the side railings, back to the railing, facing the middle of the usei: `bench_kiri` (x -14.6, rotationY +90 faces +x) and
   `bench_kanan` (x 14.6, rotationY -90 faces -x); z 1.3 and 4.6, either side of the railing's middle post (z 3.35), clear of the stair landing;
 - one row against the front railing, facing the front (+z): `bench_tengah`, two columns at x -1 and 1, z 6.26.
+
+## Furniture of the side rooms (the "tilong")
+
+Each side room (x ±7 … ±15, z 0 … -10; doorway in the inner wall at x ±7, z -5; support post at x ±11, z -5) is furnished from one table,
+`tools/generate/tata-ruang.mjs`: `{ part, x, y?, z, yaw }` for the RIGHT room; the left room is generated as its mirror image (x -> -x, yaw -> -yaw).
+Each item becomes a lantai anchor `anchor_<part>_<kiri|kanan>_NN`; the manifest places one component per kind on `lantai.anchor_<part>_*`
+(a new piece of furniture: a raw model in `parts/interior/raw/`, a line in `tools/generate/perabot.mjs`, a line in `tata-ruang.mjs`, a manifest component and instance).
+Parts (`tools/generate/perabot.mjs`): origin at the footprint centre on the floor, front towards +z, one box collider (none for the mat),
+only a 512 px colour texture (no normal / roughness maps), the small pieces cast no shadow. Two or more copies of a part are one GPU-instanced draw.
+
+| Part | Size (m) | Per room |
+|---|---|---|
+| `single_bed` | 1.32 x 2.2, 0.72 high | 6: three head to the outer wall (x 13.75, z -0.95, -2.52, -4.09), three head to the back wall (x 10.3, 11.9, 13.5, z -8.75) |
+| `camp_bed` | 1.04 x 2.07 | 2, head to the back wall by the doorway wall (x 7.75, 8.9) |
+| `cabinet` | 1.95 x 0.59, 2.0 high | 3: two on the doorway wall in front of the door (x 7.49, z -1.15, -3.25), one on the outer wall (x 14.56, z -6.2) |
+| `chest` | 1.2 x 0.64, 0.82 high | 2: on the doorway wall behind the door (x 7.51, z -6.25), by the front wall beside the beds (x 12, z -0.47) |
+| `mat` / `table` | 3.0 x 1.8 / desk 2.0 x 1.0, 0.78 high | 1 each, the desk on the mat (mat z -2.25, desk x 10.2, z -2.5), drawers towards the chair |
+| `chair` | 0.56 x 0.55, 1.17 high | 1 at the desk (x 10.2, z -1.72), on the mat, facing the desk |
+
+The aisle from the doorway to the post (z -4.4 … -5.6) and a 1.5 m walk between the beds' feet and the post stay clear (a test checks the aisle).
+`?noroof` hides the roofs to look into the rooms from above.

@@ -8,6 +8,7 @@
 import path from 'node:path';
 import * as THREE from 'three';
 import { traceMotif } from '../lib/motif-trace.mjs';
+import { tataRuangAnchors } from './tata-ruang.mjs';
 import { plainGLB } from '../lib/sketchfab.mjs';
 import { dinding as polaDinding, band as polaBand } from '../lib/pola.mjs';
 import { MAT, boxFromMin, collider, anchor, merge, group, beam } from '../lib/geom.mjs';
@@ -115,6 +116,7 @@ function lantai() {
     kids.push(anchor(`anchor_bench_kanan_${f2(r * 3 + c + 1)}`, x, 0, z));
   }));
   [-1, 0, 1].forEach((k, i) => kids.push(anchor(`anchor_bench_tengah_${f2(i + 1)}`, k * BENCH_LEN, 0, 6.3)));
+  kids.push(...tataRuangAnchors(anchor));   // the furniture of the two side rooms
   kids.push(anchor('anchor_penyangga_ujung_kiri', -15, 0, FRONT_ROW_Z));
   kids.push(anchor('anchor_penyangga_ujung_kanan', 15, 0, FRONT_ROW_Z));
   return group('lantai', kids);
