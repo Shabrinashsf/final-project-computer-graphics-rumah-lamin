@@ -25,7 +25,7 @@ export const LAMP = {
   shadowMap: 512,
   // Zones whose lights cast shadows (when "Lamp shadows" is on). All of them keep each room's light from leaking
   // through the walls into the next. ?shadowzones=tilong,amin picks some (each shadow light costs frame time).
-  shadowZones: ['tilong', 'amin', 'atang', 'usei'],   // every room (the governor drops lamp shadows if the frames get slow)
+  shadowZones: ['tilong', 'amin', 'atang'],   // the closed rooms (5 lights); the usei is open air, its 3 lights cast none
   glow: 4,                // emissive strength of the lantern core when lit
   merge: true,            // false (?merge=0): one light per lantern, the old behaviour (for benchmark comparisons)
 };

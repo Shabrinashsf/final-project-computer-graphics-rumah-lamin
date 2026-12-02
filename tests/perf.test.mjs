@@ -89,10 +89,11 @@ test('lamps: night is 10x brighter than day, summed over the lanterns of a light
   assert.ok(LAMP.intensity / LAMP.dayIntensity >= 5);
 });
 
-test('lamps: by default every room casts lamp shadows, and only when shadows are on', () => {
+test('lamps: by default the closed rooms cast lamp shadows (not the open usei), and only when shadows are on', () => {
   const lights = createLampLights(sceneStub(), lanterns);
   setLamps(lights, [], { on: true, shadows: true, night: true });
-  assert.equal(shadowCount(lights), 8);
+  assert.equal(shadowCount(lights), 5);
+  assert.ok(lights.filter((l) => l.castShadow).every((l) => l.userData.zone !== 'usei'));
   setLamps(lights, [], { on: true, shadows: false, night: true });
   assert.equal(shadowCount(lights), 0);
   setLamps(lights, [], { on: false, shadows: true, night: true });

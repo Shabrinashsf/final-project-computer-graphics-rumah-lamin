@@ -242,6 +242,8 @@ async function load() {
   lanternCount = asm.lamps.length;
   lampPositions = asm.lamps;
   placeholderGroups = asm.instanceGroups.filter((g) => g.userData.placeholder);
+  // ?noroof hides the roofs, to look into the rooms from above (the camera link in docs, layout screenshots)
+  if (new URLSearchParams(location.search).has('noroof')) for (const g of asm.instanceGroups) if (g.name.startsWith('atap')) g.visible = false;
   highlightEntries = preparePlaceholderMaterials(asm.instanceGroups);
   helpers = {
     colliders: makeColliderHelpers(asm.colliders),

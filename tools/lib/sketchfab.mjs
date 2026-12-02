@@ -31,7 +31,7 @@ function toJpeg(bytes, out, { quality = 85, maxSize = 1024, subsampling = 2 } = 
 
 // file: the raw GLB. Returns { parts: [{ geometry, texture, normal, mr, color }], width, depth }: one part per material
 // (a textured part has its textures written to public/textures/<area>/<name>[_<n>].jpg, <name>_n, <name>_mr).
-export async function loadSketchfabParts(file, { height, triangles, area = 'interior', name }) {
+export async function loadSketchfabParts(file, { height, triangles, area = 'interior', name, textureSize = 1024, maps = ['base', 'normal', 'mr'] }) {
   await MeshoptSimplifier.ready;
   const io = new NodeIO().registerExtensions([KHRDracoMeshCompression, EXTTextureWebP])
     .registerDependencies({ 'draco3d.decoder': await draco3d.createDecoderModule() });
@@ -89,10 +89,11 @@ export async function loadSketchfabParts(file, { height, triangles, area = 'inte
 
     const mat = materials[mi], stem = used.length === 1 ? name : `${name}_${mi}`;
     const out = { geometry, color: mat.getBaseColorFactor().slice(0, 3) };
-    const tex = (t, suffix, o) => { if (!t) return undefined; toJpeg(t.getImage(), path.join(TEXTURES, area, `${stem}${suffix}.jpg`), o); return `${area}/${stem}${suffix}.jpg`; };
-    out.texture = tex(mat.getBaseColorTexture(), '');
-    out.normal = tex(mat.getNormalTexture(), '_n', { quality: 88, subsampling: 0 });
-    out.mr = tex(mat.getMetallicRoughnessTexture(), '_mr', { quality: 88, subsampling: 0 });
+    const tex = (t, suffix, o) => { if (!t) return undefined; toJpeg(t.getImage(), path.join(TEXTURES, area, `${stem}${suffix}.jpg`), { maxSize: textureSize, ...o }); return `${area}/${stem}${suffix}.jpg`; };
+    // maps: which textures to keep (a piece of furniture looks the same without its normal / roughness maps, and costs less)
+    out.texture = maps.includes('base') ? tex(mat.getBaseColorTexture(), '') : undefined;
+    out.normal = maps.includes('normal') ? tex(mat.getNormalTexture(), '_n', { quality: 88, subsampling: 0 }) : undefined;
+    out.mr = maps.includes('mr') ? tex(mat.getMetallicRoughnessTexture(), '_mr', { quality: 88, subsampling: 0 }) : undefined;
     return out;
   });
   return { parts, width: (bb.max.x - bb.min.x) * k, depth: (bb.max.z - bb.min.z) * k };

@@ -104,7 +104,7 @@ export async function assemble() {
 // GPU instancing: visible meshes that share one geometry and material (deck pillars, support posts,
 // their brackets, …) are replaced by a single InstancedMesh, one draw call instead of one per copy.
 // Placeholder instances stay separate so they can still be hidden and highlighted per instance.
-const MIN_COPIES = 3;
+const MIN_COPIES = 2;   // even a pair (the two mirrored rooms) is one draw call
 function instanceRepeats(root) {
   root.updateMatrixWorld(true);
   const groups = new Map();

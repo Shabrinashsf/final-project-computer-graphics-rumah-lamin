@@ -13,7 +13,7 @@ const RAW = { length: 2.664, height: 1.196, depth: 0.834 };   // the raw model, 
 
 export async function bench() {
   const raw = path.resolve(import.meta.dirname, '../../parts/interior/raw/bench.glb');
-  const r = await loadSketchfabParts(raw, { height: RAW.height, triangles: 2000, name: 'bench' });   // true size (scale 1)
+  const r = await loadSketchfabParts(raw, { height: RAW.height, triangles: 2000, name: 'bench', textureSize: 512, maps: ['base', 'normal'] });   // true size (scale 1)
   const sx = BENCH.length / r.width, sy = BENCH.height / RAW.height, sz = BENCH.depth / r.depth;
   const meshes = r.parts.map((p, i) => {
     const m = new THREE.MeshStandardMaterial({ name: `Bench_${i}`, roughness: 0.8, metalness: 0 });
