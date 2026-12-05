@@ -1,5 +1,5 @@
 // Cross-platform wrapper: generate roof source parts, attach approved ornaments to those
-// source parts, then rebuild only the assembled roof area from the current manifest anchors.
+// source parts (solid openwork 3D ornaments), then rebuild only the assembled roof area from the current manifest anchors.
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 
@@ -27,9 +27,9 @@ if (!generated) {
 
 // Integrate ornaments into the source roof parts before assembly. This keeps
 // `buildModels()` and the roof-only build byte-for-byte consistent.
-const ornaments = spawnSync(process.execPath, ['tools/run-roof-ornaments-2d.mjs'], { stdio: 'inherit' });
+const ornaments = spawnSync(process.execPath, ['tools/generate/roof_ornaments_3d.mjs'], { stdio: 'inherit' });
 if (ornaments.error || ornaments.status !== 0) {
-  console.error('Could not integrate 2D roof ornaments into source parts.', ornaments.error?.message ?? `exit status ${ornaments.status}`);
+  console.error('Could not integrate 3D roof ornaments into source parts.', ornaments.error?.message ?? `exit status ${ornaments.status}`);
   process.exit(ornaments.status ?? 1);
 }
 

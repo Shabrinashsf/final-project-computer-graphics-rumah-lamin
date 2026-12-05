@@ -20,7 +20,9 @@
     "gen:roof": "node tools/generate/roof_tiles.mjs",
     "gen:roof-sample": "python3 tools/generate/roof_shingle_color_sample.py",
     "gen:roof-overlap-test": "node tools/generate/roof_shingle_overlap_safe_test.mjs",
-    "gen:roof-ornaments-2d": "node tools/run-roof-ornaments-2d.mjs"
+    "gen:roof-ornaments-2d": "node tools/run-roof-ornaments-2d.mjs",
+    "gen:roof-ornaments-3d": "node tools/generate/roof_ornaments_3d.mjs",
+    "gen:roof-ornaments-3d-parts": "python3 tools/generate/roof_ornaments_3d_parts.py"
   },
   "dependencies": {
     "three": "^0.186.1"
