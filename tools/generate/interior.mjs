@@ -25,6 +25,7 @@ import { tiangPenyangga, SIKU_DIM } from './tiang-penyangga.mjs';
 import { lampu } from './lampu.mjs';
 import { bench } from './bench.mjs';
 import { perabot, PERABOT } from './perabot.mjs';
+import { koleksi, KOLEKSI_PARTS } from './koleksi.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../../parts/interior');
 const H = 3.0;                          // wall height = floor to frame (floor plan: dinding 3 m)
@@ -175,4 +176,5 @@ emit('tiang_penyangga', tiangPenyangga(H)); // see tiang-penyangga.mjs
 emit('rangka', rangka());
 emit('lampu', lampu());   // see lampu.mjs
 emit('bench', (await bench()).root);   // see bench.mjs
+for (const name of KOLEKSI_PARTS) emit(name, await koleksi(name));   // the collection of the middle room, see koleksi.mjs
 for (const name of Object.keys(PERABOT)) emit(name, (await perabot(name)).root);   // the furniture of the side rooms, see perabot.mjs and tata-ruang.mjs

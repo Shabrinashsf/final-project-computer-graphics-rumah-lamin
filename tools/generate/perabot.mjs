@@ -19,6 +19,7 @@ export const PERABOT = {
   cabinet:       { scale: 1.0, rawY: 2, yaw: 0, collider: true, triangles: 3500 },   // 1.95 x 2.0 x 0.59 m
   chair:         { scale: 1, rawY: 1.174, yaw: -90, collider: true, shadow: false },                   // 0.56 x 1.17 x 0.55 m
   table:         { scale: 2.0 / 600, rawY: 294.273, yaw: -90, collider: true, triangles: 3000, shadow: false, stretchY: 0.78 / 0.9809 },  // desk 2.0 x 1.0 m, 0.78 m high (45 k triangles raw; its long side turned to x, drawers to +z)
+  display_table: { scale: 1.2, rawY: 0.711, yaw: 0, collider: true, triangles: 3000, shadow: false },  // 0.74 x 0.85 x 0.43 m (the raw model 0.62 x 0.71 x 0.36 scaled up 20 %), for the middle room (dalam amin)
   mat:           { scale: 1.1, rawY: 0.029, yaw: 0, collider: false, triangles: 1500, shadow: false }, // 3.0 x 1.8 m straw mat, walked over
 };
 
