@@ -336,3 +336,18 @@ only a 512 px colour texture (no normal / roughness maps), the small pieces cast
 
 The aisle from the doorway to the post (z -4.4 … -5.6) and a 1.5 m walk between the beds' feet and the post stay clear (a test checks the aisle).
 `?noroof` hides the roofs to look into the rooms from above.
+
+The middle room (the "dalam amin") is a small museum. 7 `display_table` pieces (0.74 x 0.43 m, 0.85 m high: the raw model scaled up 20 %), all 1.24 m apart (a 0.5 m gap):
+one row of 3 exactly between the two support posts (x -1.24, 0, 1.24, z -5) and 4 against the front wall (the wall to the usei, z -0.37, facing the room) in two pairs
+(x -4.14, -2.9 and 2.9, 4.14: moved in from the doors at x ±6.25, 1.2 m clear). `TATA_TENGAH` in `tools/generate/tata-ruang.mjs`, anchors `anchor_<part>_tengah_NN`.
+
+The collection (`tools/generate/koleksi.mjs`, raw models in `parts/interior/raw/display/`, photogrammetry scans of 0.5-1 M triangles simplified to 2-10 k with a 512 px colour and normal map):
+- wall tables: the left pair (x increasing) `gucci` (jar) and `engge`, the right pair the same mirrored (`engge`, `gucci`);
+- middle tables, free placement: `ambinan`, `skull` (carved skull) and `set_tato`, the tattoo set as ONE part (stamp board, three ink pots, needles) on one table;
+- the wall between the two pairs of tables, symmetric about x 0: `tameng_dinding` (shield, 1.2 m) at x ±2.0, `mandau_kiri` / `mandau_kanan` (mirror images, leaning outwards) at x ∓1.0, `topeng_hudoq` at x 0, hung at y 1.0 … 2.2 between the two pattern bands.
+- the back corners: a `gong` (1.58 x 1.74 m, on its frame) at x ±5.95, z -9.5, and on each partition wall (x ±7, the dalam amin side) beside the gong's corner a `sapek` (`sapek_kanan` / `sapek_kiri`, mirror images) hung horizontally at y 1.35, z -7.4, face to the room, the neck towards the gong;
+- the back wall of the dalam amin (the wall to the atang, doorway at x 0; pieces at z -9.92 facing the room): on each side of the doorway a `mandau` (x ±1.6, the one nearest the door, leaning its top towards it),
+  a `topeng_hudoq` mask (x ±2.8) and a `paddle` (x ±4.0, 1.65 m, hung upright with the blade down; its principal axes found by PCA, double-sided: the blade is a single sheet), mirrored about x 0.
+- the usei side of the front wall: a `gong` on each side of the middle piece, in the pattern tile between the door (x ±5.82) and the shield (x ±1.94): x ±3.88, z 0.62, 1.1 m from the door and 0.8 m from the shield and two `sapek_rebah` lying on the floor in front of the middle of the wall
+  (x ±1, z 1.05, end to end, necks outwards: the second is the first turned 180°), a good metre out from the wall so a person can walk between them (`TATA_USEI`, anchors `anchor_<part>_usei_NN`);
+- on each partition wall (x ±7, the dalam amin side), in front of the segment towards the usei (z -2.4), one `tameng_dinding` shield.

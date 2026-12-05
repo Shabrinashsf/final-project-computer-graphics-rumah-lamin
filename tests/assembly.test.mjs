@@ -129,9 +129,9 @@ test('contract: walkable components have col_ colliders', () => {
 });
 
 // ---- Assembly ----
-test('assembly: solves 183 instances (13 + 73 pillars + 16 support posts + 18 lamps + 27 benches + 32 furniture + 4 statues) without errors', () => {
+test('assembly: solves 218 instances (13 + 73 pillars + 16 support posts + 18 lamps + 27 benches + 67 furniture + 4 statues) without errors', () => {
   assert.deepEqual(solved.errors, []);
-  assert.equal(solved.instances.length, 183);
+  assert.equal(solved.instances.length, 218);
   assert.equal(solved.instances.filter((i) => i.component === 'lampu').length, 18);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang_penyangga').length, 16);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang').length, 37, 'plain pillars inside');
@@ -279,7 +279,7 @@ test('walk: from the usei through the left door into the dalam amin, to the back
 });
 
 test('walk: back opening (x 0) leads into the atang annex', () => {
-  const { s } = walk({ x: 0, y: 1.8, z: -5 }, { forward: 1 }, 6);
+  const { s } = walk({ x: 0, y: 1.8, z: -6.5 }, { forward: 1 }, 6);   // behind the display tables (they stand between the posts at z -4.4 … -5.6)
   near(s.position.y, 1.8, 'floor height');
   near(s.position.z, -14.94 + 0.3, 'stopped at atang back wall');
 });
@@ -685,5 +685,101 @@ test('furniture: the chair stands at the desk, facing it', () => {
     const toDesk = pos(desk.matrix).sub(pos(chair.matrix)).setY(0).normalize();
     const f = new Vector3(0, 0, 1).transformDirection(chair.matrix);
     assert.ok(f.distanceTo(toDesk) < 1e-6, `chair_${side}_01 faces ${f.toArray().map((v) => v.toFixed(2))}, the desk is at ${toDesk.toArray().map((v) => v.toFixed(2))}`);
+  }
+});
+
+test('furniture: the middle room (dalam amin) has 7 display tables (0.74 m wide): a row of 3 centred between the posts and 2 either side of the middle of the front wall, all 1.24 m apart', () => {
+  const tables = solved.instances.filter((i) => i.component === 'display_table').map((i) => ({ i, p: pos(i.matrix), b: bounds(i.id) }));
+  assert.equal(tables.length, 7);
+  const row = tables.filter((t) => Math.abs(t.p.z + 5) < 1e-6).sort((a, b) => a.p.x - b.p.x);
+  assert.deepEqual(row.map((t) => +t.p.x.toFixed(2)), [-1.24, 0, 1.24]);
+  for (const t of row) assert.ok(t.b.min.x > -2.23 && t.b.max.x < 2.23, `${t.i.id} between the posts (their plinths reach x ±2.23)`);
+  const wall = tables.filter((t) => t.p.z > -1).sort((a, b) => a.p.x - b.p.x);
+  assert.deepEqual(wall.map((t) => +t.p.x.toFixed(2)), [-4.14, -2.9, 2.9, 4.14]);
+  const f = new Vector3(0, 0, 1).transformDirection(wall[0].i.matrix);
+  assert.ok(f.distanceTo(new Vector3(0, 0, -1)) < 1e-6, 'the wall tables face the room');
+  for (const t of wall) {
+    assert.ok(Math.abs(t.b.min.x) < 4.6 && Math.abs(t.b.max.x) < 4.6, `${t.i.id} stays well clear of the doors at x ±6.25 (1.2 m)`);
+    assert.ok(t.b.max.z <= -0.1 && t.b.max.z >= -0.2, `${t.i.id} stands against the wall (z ${t.b.max.z.toFixed(2)})`);
+  }
+  for (const group of [row, wall.filter((t) => t.p.x < 0), wall.filter((t) => t.p.x > 0)]) {
+    for (let k = 1; k < group.length; k++) near(group[k].p.x - group[k - 1].p.x, 1.24, 'pitch');
+  }
+});
+
+test('collection: pieces stand on the display tables, the wall between the two pairs of tables has the shields, mandaus (mirrored) and the hudoq mask', () => {
+  const top = 0.853, at = (id) => pos(byId[id].matrix);
+  const tables = solved.instances.filter((i) => i.component === 'display_table').map((i) => pos(i.matrix));
+  const onTable = (id) => { const p = at(id); return tables.some((t) => Math.hypot(t.x - p.x, t.z - p.z) < 0.01) && Math.abs(p.y - (1.8 + top)) < 1e-6; };
+  // wall tables: jar, engge on the left pair; the right pair the same, mirrored (engge, jar)
+  for (const [id, x] of [['gucci_tengah_01', -4.14], ['engge_tengah_01', -2.9], ['engge_tengah_02', 2.9], ['gucci_tengah_02', 4.14]]) { near(at(id).x, x, `${id} x`); assert.ok(onTable(id), `${id} on its table`); }
+  // the middle tables: ambinan, skull and the tattoo set (one display)
+  for (const id of ['ambinan_tengah_01', 'skull_tengah_01', 'set_tato_tengah_01']) assert.ok(onTable(id), `${id} on a middle table`);
+  assert.equal(new Set(['ambinan_tengah_01', 'skull_tengah_01', 'set_tato_tengah_01'].map((id) => at(id).x.toFixed(2))).size, 3, 'three different tables');
+  // the set is one part: five pieces, none beyond its table top (0.74 x 0.43 m)
+  const tb = bounds('set_tato_tengah_01');
+  assert.ok(tb.max.x - tb.min.x < 0.74 && tb.max.z - tb.min.z < 0.43, `the tattoo set fits its table (${(tb.max.x - tb.min.x).toFixed(2)} x ${(tb.max.z - tb.min.z).toFixed(2)})`);
+  // the wall between the pairs: shield, mandau, hudoq, mandau, shield, symmetric about x 0, facing the room, hung on the wall
+  const xs = { tameng_dinding_tengah_01: -2.0, mandau_kiri_tengah_01: -1.0, topeng_hudoq_tengah_01: 0, mandau_kanan_tengah_01: 1.0, tameng_dinding_tengah_02: 2.0 };
+  for (const [id, x] of Object.entries(xs)) {
+    near(at(id).x, x, `${id} x`);
+    const f = new Vector3(0, 0, 1).transformDirection(byId[id].matrix);
+    assert.ok(f.distanceTo(new Vector3(0, 0, -1)) < 1e-6, `${id} faces the room`);
+    const b = bounds(id);
+    assert.ok(b.min.y > 1.8 + 0.7 && b.max.y < 1.8 + 2.3, `${id} hangs between the bands (y ${(b.min.y - 1.8).toFixed(2)}..${(b.max.y - 1.8).toFixed(2)})`);
+  }
+  // the mandaus are mirror images: the same size, the right one's x extent is the left one's mirrored
+  const l = bounds('mandau_kiri_tengah_01'), r = bounds('mandau_kanan_tengah_01');
+  near(l.max.x - l.min.x, r.max.x - r.min.x, 'mandau widths'); near(l.max.y - l.min.y, r.max.y - r.min.y, 'mandau heights');
+});
+
+test('collection: a gong in each back corner with a sapek hung on the partition wall beside it, and on the back wall (to the atang) a mandau, a hudoq mask and a paddle either side of the doorway, mirrored', () => {
+  const gongs = ['gong_tengah_01', 'gong_tengah_02'].map((id) => pos(byId[id].matrix));
+  assert.deepEqual(gongs.map((p) => +p.x.toFixed(2)), [-5.95, 5.95]); for (const p of gongs) near(p.z, -9.5, 'gong in the back corner');
+  // a sapek hangs on each partition wall (x ±7, the dalam amin side) beside the gong's corner, its face to the room, horizontal, between the pattern bands
+  for (const [id, sign] of [['sapek_kiri_tengah_01', -1], ['sapek_kanan_tengah_01', 1]]) {
+    const p = pos(byId[id].matrix), b = bounds(id);
+    near(p.x, sign * 6.93, `${id} on the wall`);
+    assert.ok(new Vector3(0, 0, 1).transformDirection(byId[id].matrix).distanceTo(new Vector3(-sign, 0, 0)) < 1e-6, `${id} faces the middle room`);
+    assert.ok(b.max.z - b.min.z > 1.4 && b.max.y - b.min.y < 0.5, `${id} hangs horizontally along the wall (${(b.max.z - b.min.z).toFixed(2)} m long)`);
+    assert.ok(b.min.y >= 1.8 + 0.6 && b.max.y <= 1.8 + 2.4, `${id} between the pattern bands`);
+    assert.ok(b.max.z < -5.9 && b.min.z > -9.0, `${id} (z ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}) clear of the doorway and the gong`);
+  }
+  const back = solved.instances.filter((j) => /^(paddle|topeng_hudoq|mandau_kiri|mandau_kanan)_tengah_/.test(j.id) && Math.abs(pos(j.matrix).z + 9.92) < 1e-6);
+  assert.equal(back.length, 6, 'three pieces either side of the doorway');
+  const want = { mandau: 1.6, topeng_hudoq: 2.8, paddle: 4.0 };
+  for (const j of back) {
+    const p = pos(j.matrix), kind = j.id.startsWith('mandau') ? 'mandau' : j.id.startsWith('topeng') ? 'topeng_hudoq' : 'paddle';
+    near(Math.abs(p.x), want[kind], `${j.id} distance from the atang doorway`);
+    assert.ok(new Vector3(0, 0, 1).transformDirection(j.matrix).distanceTo(new Vector3(0, 0, 1)) < 1e-6, `${j.id} faces the middle room`);
+    const b = bounds(j.id);
+    assert.ok(b.min.y >= 1.8 + 0.6 && b.max.y <= 1.8 + 2.4, `${j.id} hangs between the pattern bands (y ${(b.min.y - 1.8).toFixed(2)}..${(b.max.y - 1.8).toFixed(2)})`);
+  }
+  // the two sides are mirror images: the mandau variants are opposite, the others at opposite x
+  const v = (sign) => back.find((j) => j.id.startsWith('mandau') && Math.sign(pos(j.matrix).x) === sign).id.startsWith('mandau_kanan');
+  assert.notEqual(v(-1), v(1));
+  for (const kind of ['paddle', 'topeng_hudoq']) { const xs = back.filter((j) => j.id.startsWith(kind)).map((j) => +pos(j.matrix).x.toFixed(2)).sort((a, b) => a - b); near(xs[0], -xs[1], `${kind} mirrored about the doorway`); }
+});
+
+test('collection: the usei side of the front wall has a gong either side of the middle (between the shield and the door) and two sapeks lying on the floor in front of its middle, with room to walk behind them; the partition walls each have a shield', () => {
+  const g = ['gong_usei_01', 'gong_usei_02'].map((id) => ({ id, p: pos(byId[id].matrix), b: bounds(id) }));
+  assert.deepEqual(g.map((e) => +e.p.x.toFixed(2)), [-3.88, 3.88]);
+  for (const e of g) {
+    assert.ok(Math.abs(e.b.min.x) > 1.94 + 0.33 + 0.5 && Math.abs(e.b.max.x) < 5.82 - 1.0 || (Math.abs(e.b.max.x) > 1.94 + 0.33 + 0.5 && Math.abs(e.b.min.x) < 5.82 - 1.0), `${e.id} between the shield (x ±1.94) and the door (x ±5.82) with room either side (x ${e.b.min.x.toFixed(2)}..${e.b.max.x.toFixed(2)})`);
+    assert.ok(e.b.min.z > 0.1 && e.b.max.z < 1.0, `${e.id} stands against the wall (z ${e.b.min.z.toFixed(2)}..${e.b.max.z.toFixed(2)})`);
+    near(e.p.y, 1.8, `${e.id} on the deck`);
+  }
+  const sp = ['sapek_rebah_usei_01', 'sapek_rebah_usei_02'].map((id) => ({ id, p: pos(byId[id].matrix), b: bounds(id) }));
+  assert.deepEqual(sp.map((e) => +e.p.x.toFixed(2)), [-1, 1]);
+  for (const e of sp) {
+    near(e.b.min.y, 1.8, `${e.id} lies on the floor`);
+    assert.ok(e.b.max.y - e.b.min.y < 0.3 && e.b.max.x - e.b.min.x > 1.4, `${e.id} lies flat, end to end along the wall`);
+    // the front wall's relief stands out to about z 0.22 (the shields): a person (0.6 m wide) walks between it and the sapek
+    assert.ok(e.b.min.z - 0.22 >= 0.6, `${e.id} leaves ${(e.b.min.z - 0.22).toFixed(2)} m to walk between the wall and itself`);
+  }
+  assert.ok(sp[0].b.max.x < sp[1].b.min.x + 0.02, 'the two sapeks lie end to end');
+  for (const [id, sign] of [['tameng_dinding_tengah_03', 1], ['tameng_dinding_tengah_04', -1]]) {
+    near(pos(byId[id].matrix).x, sign * 6.93, `${id} on the partition wall`);
+    assert.ok(new Vector3(0, 0, 1).transformDirection(byId[id].matrix).distanceTo(new Vector3(-sign, 0, 0)) < 1e-6, `${id} faces the middle room`);
   }
 });
