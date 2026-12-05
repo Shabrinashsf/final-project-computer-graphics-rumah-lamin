@@ -31,7 +31,7 @@ function toJpeg(bytes, out, { quality = 85, maxSize = 1024, subsampling = 2 } = 
 
 // file: the raw GLB. Returns { parts: [{ geometry, texture, normal, mr, color }], width, depth }: one part per material
 // (a textured part has its textures written to public/textures/<area>/<name>[_<n>].jpg, <name>_n, <name>_mr).
-export async function loadSketchfabParts(file, { height, triangles, area = 'interior', name, textureSize = 1024, maps = ['base', 'normal', 'mr'] }) {
+export async function loadSketchfabParts(file, { height, triangles, area = 'interior', name, textureSize = 1024, maps = ['base', 'normal', 'mr'], errorFactor = 0.01, permissive = false }) {
   await MeshoptSimplifier.ready;
   const io = new NodeIO().registerExtensions([KHRDracoMeshCompression, EXTTextureWebP])
     .registerDependencies({ 'draco3d.decoder': await draco3d.createDecoderModule() });
@@ -46,8 +46,11 @@ export async function loadSketchfabParts(file, { height, triangles, area = 'inte
     const m4 = new THREE.Matrix4().fromArray(node.getWorldMatrix());
     const nm = new THREE.Matrix3().getNormalMatrix(m4);
     for (const prim of mesh.listPrimitives()) {
+      if (prim.getMode() !== 4 || !prim.getAttribute('POSITION') || !prim.getIndices()) continue;   // edges, points: not surfaces
       const g = groups[Math.max(0, materials.indexOf(prim.getMaterial()))];
-      const pos = prim.getAttribute('POSITION').getArray(), nor = prim.getAttribute('NORMAL').getArray();
+      const pos = prim.getAttribute('POSITION').getArray();
+      const nA = prim.getAttribute('NORMAL'), nor = nA ? nA.getArray() : new Float32Array(pos.length);
+      if (!nA) g.noNormals = true;                                     // computed from the triangles below
       const uvA = prim.getAttribute('TEXCOORD_0'), uv = uvA ? uvA.getArray() : new Float32Array((pos.length / 3) * 2);
       for (let i = 0; i < pos.length; i += 3) { v.set(pos[i], pos[i + 1], pos[i + 2]).applyMatrix4(m4); g.P.push(v.x, v.y, v.z); }
       for (let i = 0; i < nor.length; i += 3) { v.set(nor[i], nor[i + 1], nor[i + 2]).applyMatrix3(nm).normalize(); g.N.push(v.x, v.y, v.z); }
@@ -74,7 +77,7 @@ export async function loadSketchfabParts(file, { height, triangles, area = 'inte
     if (target && idx.length / 3 > target) {
       const attr = new Float32Array((pos.length / 3) * 5);
       for (let i = 0; i < pos.length / 3; i++) { attr.set(nor.subarray(3 * i, 3 * i + 3), 5 * i); attr[5 * i + 3] = uv[2 * i]; attr[5 * i + 4] = uv[2 * i + 1]; }
-      [idx] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attr, 5, [1, 1, 1, 2, 2], null, target * 3, 0.01 * height, ['ErrorAbsolute']);
+      [idx] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, attr, 5, [1, 1, 1, 2, 2], null, target * 3, errorFactor * height, permissive ? ['ErrorAbsolute', 'Permissive'] : ['ErrorAbsolute']);
     }
     const remap = new Int32Array(pos.length / 3).fill(-1);
     let n = 0;
@@ -86,6 +89,7 @@ export async function loadSketchfabParts(file, { height, triangles, area = 'inte
     geometry.setAttribute('normal', new THREE.BufferAttribute(N2, 3));
     geometry.setAttribute('uv', new THREE.BufferAttribute(U2, 2));
     geometry.setIndex(new THREE.BufferAttribute(Uint32Array.from(idx, (i) => remap[i]), 1));
+    if (g.noNormals) geometry.computeVertexNormals();                   // a model without normals (SketchUp exports)
 
     const mat = materials[mi], stem = used.length === 1 ? name : `${name}_${mi}`;
     const out = { geometry, color: mat.getBaseColorFactor().slice(0, 3) };
