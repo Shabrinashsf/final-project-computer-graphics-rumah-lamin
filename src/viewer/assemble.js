@@ -64,7 +64,8 @@ export async function assemble() {
 
   for (const inst of instanceGroups) {
     parts[inst.name] = analyse(inst);
-    instances.push({ id: inst.name, component: inst.name, matrix: inst.matrixWorld.clone() });
+    // kind: the manifest component this instance is (the GLB extras); `component` stays the instance name for the report
+    instances.push({ id: inst.name, component: inst.name, kind: inst.userData.component, matrix: inst.matrixWorld.clone() });
     inst.userData.component = inst.name;
   }
 

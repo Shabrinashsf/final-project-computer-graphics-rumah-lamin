@@ -130,7 +130,10 @@ export async function plainGLB(file) {
   }
   if (packed.some((e) => e.extensionName === 'KHR_mesh_quantization')) await doc.transform(dequantize());
   packed.forEach((e) => e.dispose());
-  const out = path.join(os.tmpdir(), `plain-${process.pid}-${path.basename(file)}`);
+  // one copy per source file, overwritten on the next build (a per-process name filled /tmp with a copy of every part per build)
+  const dir = path.join(os.tmpdir(), 'rumah-lamin-plain');
+  fs.mkdirSync(dir, { recursive: true });
+  const out = path.join(dir, path.resolve(file).replace(/[^A-Za-z0-9._-]+/g, '_'));
   fs.writeFileSync(out, await io.writeBinary(doc));
   return out;
 }

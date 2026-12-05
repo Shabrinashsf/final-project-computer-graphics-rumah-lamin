@@ -1,7 +1,7 @@
 import './style.css';
 import {
   ACESFilmicToneMapping, AgXToneMapping, DirectionalLight, Euler, Fog, HemisphereLight, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer,
+  PerspectiveCamera, Raycaster, Scene, SRGBColorSpace, Vector2, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
@@ -14,6 +14,7 @@ import { createFlashlight, setFlashlight } from './walk/flashlight.js';
 import { createGovernor } from './viewer/perf.js';
 import { createEnvironment } from './viewer/environment.js';
 import { LAMP, createLampLights, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
+import { loadKoleksi, makeTargets, pick as pickKoleksi, renderPanel } from './viewer/koleksi.js';
 
 const app = document.getElementById('app');
 const $ = (id) => document.getElementById(id);
@@ -110,7 +111,7 @@ function setMode(walk) {
     player = createPlayerState();
     camera.rotation.set(0, 0, 0, 'YXZ'); // facing -Z
     camera.position.set(player.position.x, player.position.y + PLAYER.eye, player.position.z);
-    modeInfo.textContent = 'Walk (F: orbit) — click to look, WASD, Shift run, Space jump, L flashlight';
+    modeInfo.textContent = 'Walk (F: orbit) — click to look, WASD, Shift run, Space jump, L flashlight, E info';
   } else {
     if (pointer.isLocked) pointer.unlock();
     keys.clear();
@@ -123,17 +124,56 @@ function setMode(walk) {
     modeInfo.textContent = 'Orbit (F: walk)';
   }
   crosshair.hidden = !walk;
+  if (!walk) { koleksiFocus = null; koleksiHint.hidden = true; }
   flashBtn.hidden = !walk;
   toggleFlashlight(false); // always start a walk with the light off; switch it off when leaving
 }
 
 const hotspotEl = $('hotspot');
 let hotspotGroup = null;
+
+// ---- collection info (src/viewer/koleksi.js): orbit = click a piece, walk = look at it within reach and press E
+const KOLEKSI_REACH = 3.0;                          // m, how close a walker must be to read a piece
+const koleksiEl = $('koleksi'), koleksiHint = $('koleksi-hint');
+const koleksiRay = new Raycaster();
+let koleksiData = { alias: {}, items: {} }, koleksiTargets = [], koleksiShown = null, koleksiFocus = null;
+function showKoleksi(t) {
+  koleksiShown = t;
+  koleksiEl.hidden = !t;
+  if (!t) return;
+  const close = renderPanel(koleksiEl, koleksiData.items[t.key]);
+  close.addEventListener('click', () => showKoleksi(null));
+  showHotspot(null);
+}
+function koleksiAt(ndcX, ndcY, maxDist) {
+  koleksiRay.setFromCamera(new Vector2(ndcX, ndcY), camera);
+  return pickKoleksi(koleksiRay.ray, koleksiTargets, maxDist);
+}
+// while walking: what the crosshair rests on, within reach (called every rendered frame)
+function updateKoleksiFocus() {
+  const t = walking && pointer.isLocked ? koleksiAt(0, 0, KOLEKSI_REACH) : null;
+  if (t === koleksiFocus) return;
+  koleksiFocus = t;
+  koleksiHint.hidden = !t;
+  if (t) koleksiHint.textContent = `E: lihat info ${koleksiData.items[t.key].judul}`;
+}
+
+// In walk mode the pointer is locked to the canvas, so the wheel never reaches the panel: while a panel is open, the wheel scrolls it.
+window.addEventListener('wheel', (e) => {
+  if (!koleksiShown || !pointer.isLocked) return;
+  koleksiEl.querySelector('.k-body')?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 32 : 1) });   // the body scrolls, the header stays
+  e.preventDefault();
+}, { passive: false });
+
 renderer.domElement.addEventListener('click', (e) => {
   if (walking) {
     if (!pointer.isLocked) pointer.lock();
     return;
   }
+  const r = renderer.domElement.getBoundingClientRect();
+  const t = koleksiAt(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, Infinity);
+  if (t) { showKoleksi(t); return; }
+  showKoleksi(null);
   const h = hotspotGroup?.visible ? pickHotspot(e, renderer.domElement, camera, hotspotGroup) : null;
   showHotspot(h);
 });
@@ -152,6 +192,8 @@ function showHotspot(h) {
   hotspotEl.append(t, area, d);
 }
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && koleksiShown) { showKoleksi(null); return; }
+  if (e.code === 'KeyE' && !e.repeat && walking) { showKoleksi(koleksiFocus && koleksiFocus !== koleksiShown ? koleksiFocus : null); return; }
   if (e.code === 'KeyF' && !e.repeat) { setMode(!walking); return; }
   if (e.code === 'KeyL' && !e.repeat && walking) { toggleFlashlight(); return; }
   if (walking) {
@@ -237,6 +279,11 @@ async function load() {
   });
   scene.add(asm.root);
   colliders = asm.colliders;
+  koleksiData = await loadKoleksi(import.meta.env.BASE_URL);
+  koleksiTargets = makeTargets(asm.instances, asm.parts, koleksiData);
+  // ?koleksi=<instance id> opens that piece's panel at start (demos, screenshots)
+  const k0 = new URLSearchParams(location.search).get('koleksi');
+  if (k0) showKoleksi(koleksiTargets.find((t) => t.id === k0) ?? null);
   lampLights = createLampLights(scene, asm.lamps);
   lampCores = asm.lampCores;
   lanternCount = asm.lamps.length;
@@ -439,7 +486,7 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   let draw = needsRender;
-  if (walking) { updateWalk(dt); draw = true; }
+  if (walking) { updateWalk(dt); updateKoleksiFocus(); draw = true; }
   else if (orbit.update()) draw = true;
   if (!draw) return;
   needsRender = false;

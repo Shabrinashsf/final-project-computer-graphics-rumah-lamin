@@ -351,3 +351,21 @@ The collection (`tools/generate/koleksi.mjs`, raw models in `parts/interior/raw/
 - the usei side of the front wall: a `gong` on each side of the middle piece, in the pattern tile between the door (x ±5.82) and the shield (x ±1.94): x ±3.88, z 0.62, 1.1 m from the door and 0.8 m from the shield and two `sapek_rebah` lying on the floor in front of the middle of the wall
   (x ±1, z 1.05, end to end, necks outwards: the second is the first turned 180°), a good metre out from the wall so a person can walk between them (`TATA_USEI`, anchors `anchor_<part>_usei_NN`);
 - on each partition wall (x ±7, the dalam amin side), in front of the segment towards the usei (z -2.4), one `tameng_dinding` shield.
+
+## Collection info panel
+
+The pieces on display (every component in `tools/generate/koleksi.mjs`) show their info in a side panel: in orbit mode click the piece; in walk mode look at it
+(the crosshair) from within 3 m, a hint "E: lihat info …" appears, press E (E or Escape closes it). The text is in `public/data/koleksi.json`: `items` by key
+(`judul`, `kategori`, `asal`, `ringkasan`, `fungsi`, `makna`, `bagian: [{ nama, arti }]` under the heading `bagianJudul`, `fakta: [{ label, isi }]`, `penempatan`, `sumber: [{ judul, url? }]`, `draft`), `alias` maps several components to one entry (the two
+mandau variants, the three sapek variants, the hung tameng). `draft: true` marks text still to be checked and completed (the panel says so). The texts are written from the
+sources listed with each entry (rewritten, not copied); a finished entry (`draft: false`) must name its sources (a test checks it). A piece is found with a ray against its box (the part's mesh bounds times the instance matrix, `src/viewer/koleksi.js`), so GPU
+instancing does not matter. `?koleksi=<instance id>` opens a panel at start (e.g. `?koleksi=tameng_dinding_tengah_01`).
+
+## Collection info panel
+
+The pieces on display (every component in `tools/generate/koleksi.mjs`) show their info in a side panel: in orbit mode click the piece; in walk mode look at it
+(the crosshair) from within 3 m, a hint "E: lihat info …" appears, press E (E or Escape closes it). The text is in `public/data/koleksi.json`: `items` by key
+(`judul`, `kategori`, `asal`, `ringkasan`, `fungsi`, `makna`, `bagian: [{ nama, arti }]` under the heading `bagianJudul`, `fakta: [{ label, isi }]`, `penempatan`, `sumber: [{ judul, url? }]`, `draft`), `alias` maps several components to one entry (the two
+mandau variants, the three sapek variants, the hung tameng). `draft: true` marks text still to be checked and completed (the panel says so). The texts are written from the
+sources listed with each entry (rewritten, not copied); a finished entry (`draft: false`) must name its sources (a test checks it). A piece is found with a ray against its box (the part's mesh bounds times the instance matrix, `src/viewer/koleksi.js`), so GPU
+instancing does not matter. `?koleksi=<instance id>` opens a panel at start (e.g. `?koleksi=tameng_dinding_tengah_01`).
