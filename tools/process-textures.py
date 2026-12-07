@@ -5,7 +5,7 @@
 Per surface (see docs/contract.md, "Textures"):
   kayu_lantai   deck + stair treads   colour 1K, normal 512, roughness 512 (jati)
   kayu_tiang    pillars + support posts  colour 1K, roughness 512 (mahoni; its normal map is flat)
-  kayu_dinding  wall cores, frames, railing  colour 512
+  kayu_dinding  wall cores, frames, railing  colour 512 (brightened), normal 512 derived from the colour
   kayu_rangka   roof frame            colour 512
 
 The UV projection puts image-up along the vertical on walls/posts and image-right along x on
@@ -57,8 +57,38 @@ def fit(img, size):
     return img if img.width == size else img.resize((size, size), Image.LANCZOS)
 
 
+# Colour-only textures that are too dark for the surface they cover get a gain (the raw wall planks
+# average about 72/55/41 in sRGB, so the outer walls read almost black in daylight), and a normal
+# map derived from the colour: dark grain lines and plank gaps become grooves.
+# name -> (gain, normal strength)
+DERIVE = {'kayu_dinding': (1.45, 2.0)}
+
+
+def normal_from_colour(img, strength):
+    """Height = luminance (dark = low); slopes by central differences, wrapped so it tiles."""
+    lum = img.convert('L')
+    w, h = lum.size
+    px = lum.load()
+    out = Image.new('RGB', (w, h))
+    po = out.load()
+    for y in range(h):
+        for x in range(w):
+            dx = (px[(x + 1) % w, y] - px[(x - 1) % w, y]) / 255.0
+            dy = (px[x, (y + 1) % h] - px[x, (y - 1) % h]) / 255.0
+            # OpenGL flavour (+Y up, image rows go down): n = normalize(-dx, +dy, 1/strength)
+            nx, ny, nz = -dx * strength, dy * strength, 1.0
+            l = (nx * nx + ny * ny + nz * nz) ** 0.5
+            po[x, y] = tuple(int(round((v / l * 0.5 + 0.5) * 255)) for v in (nx, ny, nz))
+    return out
+
+
 for name, (area, color, size) in COLOUR_ONLY.items():
-    save(fit(load(color).convert('RGB'), size), area, f'{name}.jpg', quality=82)
+    c = fit(load(color).convert('RGB'), size)
+    if name in DERIVE:
+        gain, strength = DERIVE[name]
+        save(normal_from_colour(c, strength), area, f'{name}_n.jpg', quality=88, subsampling=0)
+        c = c.point(lambda v: min(255, int(v * gain)))
+    save(c, area, f'{name}.jpg', quality=82)
 
 for name, (area, color, normal, rough, rotate, csize, msize) in PBR.items():
     c = load(color).convert('RGB')
