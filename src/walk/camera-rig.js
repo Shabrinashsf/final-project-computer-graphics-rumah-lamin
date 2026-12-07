@@ -94,9 +94,10 @@ export function stepTpp(state, pivotTarget, yaw, pitch, colliders, dt) {
 }
 
 // First-person eye: the player's feet + eye height + the smoothed step height + the gait's head bob.
-// right: the camera's right vector {x, z} for the small sideways sway.
-export function fppEye(feet, gait, yaw) {
-  const b = headBob(gait);
+// right: the camera's right vector {x, z} for the small sideways sway. bob: head-bob strength (0 = off, the
+// visitor setting "Guncangan kepala"); the step smoothing (gait.yOff) stays either way.
+export function fppEye(feet, gait, yaw, bob = 1) {
+  const h = headBob(gait), b = { x: h.x * bob, y: h.y * bob };
   const rx = Math.cos(yaw), rz = -Math.sin(yaw);
   return { x: feet.x + rx * b.x, y: feet.y + RIG.eye + gait.yOff + b.y, z: feet.z + rz * b.x };
 }

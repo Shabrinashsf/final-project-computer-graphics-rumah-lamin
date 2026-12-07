@@ -1,14 +1,15 @@
 import './style.css';
+import './ui/ui.css';
 import {
   ACESFilmicToneMapping, AgXToneMapping, DirectionalLight, Euler, Fog, HemisphereLight, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, Raycaster, Scene, SRGBColorSpace, Vector2, WebGLRenderer,
+  Box3, PerspectiveCamera, Scene, SRGBColorSpace, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 import { assemble } from './viewer/assemble.js';
 import { makeAnchorHelpers, makeColliderHelpers, preparePlaceholderMaterials, setHighlight } from './viewer/debug.js';
 import { runCheck } from './viewer/report.js';
-import { loadHotspots, makeHotspotMarkers, pickHotspot } from './viewer/hotspots.js';
+import { loadHotspots, makeHotspotMarkers } from './viewer/hotspots.js';
 import { PLAYER, createPlayerState, stepPlayer } from './walk/collision.js';
 import { createFlashlight, setFlashlight } from './walk/flashlight.js';
 import { createGait, gaitPose, gaitPreset, stepGait } from './walk/gait.js';
@@ -19,7 +20,11 @@ import {
 import { createGovernor } from './viewer/perf.js';
 import { createEnvironment } from './viewer/environment.js';
 import { LAMP, createLampLights, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
-import { loadKoleksi, makeTargets, pick as pickKoleksi, renderPanel } from './viewer/koleksi.js';
+import { loadKoleksi, makeTargets } from './viewer/koleksi.js';
+import { createHud, isTypingTarget } from './ui/hud.js';
+import { createInfo, makeBlockedTest } from './ui/info.js';
+import { buildItems } from './ui/items.js';
+import { qualityPlan } from './ui/settings.js';
 
 const app = document.getElementById('app');
 const $ = (id) => document.getElementById(id);
@@ -103,10 +108,12 @@ const character = createCharacter();
 const blob = createBlobShadow();
 scene.add(character.root, blob);
 const perspEl = $('persp');
+// the help line under the visitor bar
 const MODE_TEXT = {
-  fpp: 'Walk, first person (V: perspective, F: orbit). Click to look; WASD, Shift run, Space jump, L flashlight, E info',
-  tpp: 'Walk, third person (V: perspective, F: orbit). Click, then the mouse orbits the camera; WASD, Shift run, Space jump, L flashlight, E info',
-  spectator: 'Walk, spectator (V: perspective, F: orbit). Click to look; WASD fly, Space/E up, Q/Ctrl down, Shift faster',
+  orbit: 'Seret untuk memutar · klik benda untuk info · F: jalan',
+  fpp: 'Klik untuk melihat sekitar · WASD jalan, Shift lari, Spasi lompat · E info · L senter · V perspektif · F orbit · Esc pengaturan',
+  tpp: 'Klik, lalu mouse memutar kamera · WASD jalan, Shift lari, Spasi lompat · E info · L senter · V perspektif · F orbit · Esc pengaturan',
+  spectator: 'Klik untuk melihat sekitar · WASD terbang, Spasi/E naik, Q/Ctrl turun, Shift cepat · V perspektif · F orbit · Esc pengaturan',
 };
 function setPerspective(p) {
   perspective = p;
@@ -127,8 +134,9 @@ function setPerspective(p) {
   character.root.visible = walking && p !== 'fpp';
   blob.visible = walking;
   for (const b of perspEl.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.persp === p));
-  if (walking) modeInfo.textContent = MODE_TEXT[p];
-  koleksiFocus = null; koleksiHint.hidden = true;
+  modeInfo.textContent = MODE_TEXT[walking ? p : 'orbit'];
+  hud?.setMode(walking ? p : 'orbit');
+  info?.modeChanged();
 }
 for (const b of perspEl.querySelectorAll('button')) b.addEventListener('click', () => {
   if (walking) setPerspective(b.dataset.persp);
@@ -140,7 +148,7 @@ const flashlight = createFlashlight(camera);
 const flashBtn = $('btn-flashlight');
 function toggleFlashlight(on = !flashlight.visible) {
   setFlashlight(flashlight, walking && on);
-  flashBtn.textContent = `Flashlight: ${flashlight.visible ? 'on' : 'off'} (L)`;
+  flashBtn.title = `Senter: ${flashlight.visible ? 'nyala' : 'mati'} (L)`;
   flashBtn.setAttribute('aria-pressed', String(flashlight.visible));
 }
 flashBtn.addEventListener('click', () => {
@@ -169,50 +177,41 @@ function setMode(walk) {
     }
     orbit.enabled = true;
     orbit.update();
-    modeInfo.textContent = 'Orbit (F: walk)';
   }
   crosshair.hidden = !walk;
-  if (!walk) { koleksiFocus = null; koleksiHint.hidden = true; }
   flashBtn.hidden = !walk;
   perspEl.hidden = !walk;
   setPerspective(perspective);
   toggleFlashlight(false); // always start a walk with the light off; switch it off when leaving
 }
 
-const hotspotEl = $('hotspot');
-let hotspotGroup = null;
+let hotspotGroup = null;   // the old sphere markers (developer section; the pins of src/ui/info.js replace them)
 
-// ---- collection info (src/viewer/koleksi.js): orbit = click a piece, walk = look at it within reach and press E
-const KOLEKSI_REACH = 3.0;                          // m, how close a walker must be to read a piece
-const koleksiEl = $('koleksi'), koleksiHint = $('koleksi-hint');
-const koleksiRay = new Raycaster();
-let koleksiData = { alias: {}, items: {} }, koleksiTargets = [], koleksiShown = null, koleksiFocus = null;
-function showKoleksi(t) {
-  koleksiShown = t;
-  koleksiEl.hidden = !t;
-  if (!t) return;
-  const close = renderPanel(koleksiEl, koleksiData.items[t.key]);
-  close.addEventListener('click', () => showKoleksi(null));
-  showHotspot(null);
-}
-function koleksiAt(ndcX, ndcY, maxDist) {
-  koleksiRay.setFromCamera(new Vector2(ndcX, ndcY), camera);
-  return pickKoleksi(koleksiRay.ray, koleksiTargets, maxDist);
-}
-// while walking: what the crosshair rests on, within reach (called every rendered frame)
-function updateKoleksiFocus() {
-  // third person: the reach is measured from the character's head, which is some way in front of the camera
-  const reach = KOLEKSI_REACH + (perspective === 'tpp' && tpp.pivot ? camera.position.distanceTo(tpp.pivot) : 0);
-  const t = walking && pointer.isLocked && perspective !== 'spectator' ? koleksiAt(0, 0, reach) : null;
-  if (t === koleksiFocus) return;
-  koleksiFocus = t;
-  koleksiHint.hidden = !t;
-  if (t) koleksiHint.textContent = `E: lihat info ${koleksiData.items[t.key].judul}`;
+// ---- info (src/ui/info.js): hotspots and collection pieces as one list, with pins, a highlight, a card and the full panel.
+// Orbit: hover highlights, click opens. Walk: aim with the crosshair within reach, E opens (again: the full panel).
+const INFO_REACH = 3.5;                             // m, how close a walker must be to read a piece
+const koleksiEl = $('koleksi');
+let koleksiData = { alias: {}, items: {} }, koleksiTargets = [];
+let blocked = () => false;                          // occlusion test (set once the house is loaded)
+// The roofs are not colliders. Each roof is approximated by its world box: a sight line that crosses the box's lowest
+// height (the eaves) inside its footprint went through that roof. Cheap (a few comparisons) and enough to keep the pins
+// and the hover of the pieces inside from showing through the roof when orbiting above. Hidden roofs (?noroof) do not count.
+let roofs = [];                                     // [{ group, box }]
+function roofBlocked(a, b) {
+  for (const { group, box } of roofs) {
+    if (!group.visible) continue;
+    const eave = box.min.y;
+    if ((a.y - eave) * (b.y - eave) >= 0) continue;  // both ends above, or both below the eaves
+    const t = (eave - a.y) / (b.y - a.y);
+    const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+    if (x > box.min.x && x < box.max.x && z > box.min.z && z < box.max.z) return true;
+  }
+  return false;
 }
 
 // In walk mode the pointer is locked to the canvas, so the wheel never reaches the panel: while a panel is open, the wheel scrolls it.
 window.addEventListener('wheel', (e) => {
-  if (!koleksiShown || !pointer.isLocked) return;
+  if (!info.panelOpen() || !pointer.isLocked) return;
   koleksiEl.querySelector('.k-body')?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 32 : 1) });   // the body scrolls, the header stays
   e.preventDefault();
 }, { passive: false });
@@ -222,31 +221,28 @@ renderer.domElement.addEventListener('click', (e) => {
     if (!pointer.isLocked) pointer.lock();
     return;
   }
-  const r = renderer.domElement.getBoundingClientRect();
-  const t = koleksiAt(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, Infinity);
-  if (t) { showKoleksi(t); return; }
-  showKoleksi(null);
-  const h = hotspotGroup?.visible ? pickHotspot(e, renderer.domElement, camera, hotspotGroup) : null;
-  showHotspot(h);
+  hud.closeSettings();
+  info.click(e);
 });
 
-function showHotspot(h) {
-  hotspotEl.hidden = !h;
-  if (!h) return;
-  hotspotEl.textContent = '';
-  const t = document.createElement('strong');
-  t.textContent = h.title ?? h.id;
-  const area = document.createElement('div');
-  area.className = 'dim';
-  area.textContent = h.area;
-  const d = document.createElement('p');
-  d.textContent = h.description ?? '';
-  hotspotEl.append(t, area, d);
-}
+// Esc while the pointer is locked only unlocks it (the browser keeps the key): then the card / panel gets the focus so
+// its buttons can be used, or, with nothing open, the settings open (a pause menu). Locking again closes the settings.
+pointer.addEventListener('unlock', () => {
+  keys.clear();
+  if (!walking) return;
+  if (info.isOpen()) info.focusCard(); else hud.openSettings();
+});
+pointer.addEventListener('lock', () => { hud.closeSettings(); needsRender = true; });
+
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && koleksiShown) { showKoleksi(null); return; }
+  if (e.code === 'Escape') {
+    if (!hud.closeSettings()) info.escape();
+    return;
+  }
+  if (isTypingTarget(e.target)) return;    // arrows / letters in a settings control stay there
+  if (e.code === 'KeyI' && !e.repeat && !e.ctrlKey && !e.metaKey) { hud.toggleInfo(); return; }
   if (e.code === 'KeyV' && !e.repeat && walking) { setPerspective(nextPerspective(perspective)); return; }
-  if (e.code === 'KeyE' && !e.repeat && walking && perspective !== 'spectator') { showKoleksi(koleksiFocus && koleksiFocus !== koleksiShown ? koleksiFocus : null); return; }
+  if (e.code === 'KeyE' && !e.repeat && walking && perspective !== 'spectator') { info.pressE(); return; }
   if (e.code === 'KeyF' && !e.repeat) { setMode(!walking); return; }
   if (e.code === 'KeyL' && !e.repeat && walking) { toggleFlashlight(); return; }
   if (walking) {
@@ -291,7 +287,7 @@ function updateWalk(dt) {
   const bodyY = p.y + gait.yOff + lift;
 
   if (perspective === 'fpp') {
-    const e = fppEye(p, gait, yaw);
+    const e = fppEye(p, gait, yaw, headBob);
     camera.position.set(e.x, e.y + lift, e.z);
   } else if (perspective === 'tpp') {
     const c = stepTpp(tpp, { x: p.x, y: bodyY + RIG.pivot, z: p.z }, yaw, pitch, colliders, dt);
@@ -320,6 +316,7 @@ function setResolution(ratio) {
   renderer.setSize(window.innerWidth, window.innerHeight);
   needsRender = true;
 }
+let governorOn = params0().get('perf') !== 'off';   // the quality setting turns it off for Tinggi / Rendah
 const governor = params0().get('perf') === 'off' ? { tick: () => null, reset() {} } : createGovernor([
   { name: 'lamp shadows off', applicable: () => $('opt-lamp-shadows').checked, apply: () => { $('opt-lamp-shadows').checked = false; applyOptions(); } },
   { name: 'resolution 1x', applicable: () => renderer.getPixelRatio() > 1, apply: () => setResolution(1) },
@@ -349,6 +346,45 @@ let lampCores = [];
 let helpers = {};
 let highlightEntries = [];
 
+// ---------------------------------------------------------------- visitor UI (src/ui)
+// The settings (stored in localStorage, 'lamin.settings') are applied here; URL options below still override them.
+let headBob = 1, invertY = false;
+{
+  // invert Y: PointerLockControls reads movementY straight from the event, so its listener gets a flipped copy
+  const move = pointer._onMouseMove;
+  pointer.disconnect();
+  pointer._onMouseMove = (e) => move(invertY ? { movementX: e.movementX, movementY: -e.movementY } : e);
+  pointer.connect(renderer.domElement);
+}
+function applySettings(s, key) {
+  needsRender = true;
+  if (key === null || key === 'quality' || key === 'lampShadows') {
+    const plan = qualityPlan(s, window.devicePixelRatio);
+    governorOn = plan.governor && params0().get('perf') !== 'off';
+    $('opt-lamp-shadows').checked = plan.lampShadows;
+    if (renderer.getPixelRatio() !== plan.pixelRatio) setResolution(plan.pixelRatio);
+    governor.reset();
+    if (key !== null) applyOptions();      // at start-up load() applies them before the first frame
+  }
+  if (camera.fov !== s.fov) { camera.fov = s.fov; camera.updateProjectionMatrix(); }
+  pointer.pointerSpeed = s.sensitivity;
+  invertY = s.invertY;
+  headBob = s.headBob ? 1 : 0;
+}
+const info = createInfo({
+  camera, canvas: renderer.domElement, scene, host: app, panelEl: koleksiEl,
+  getMode: () => (walking ? perspective : 'orbit'),
+  isLocked: () => pointer.isLocked,
+  // third person: the reach is measured from the character's head, which is some way in front of the camera
+  getReach: () => INFO_REACH + (perspective === 'tpp' && tpp.pivot ? camera.position.distanceTo(tpp.pivot) : 0),
+  isBlocked: (a, b) => blocked(a, b),
+  requestRender: () => { needsRender = true; },
+});
+info.setTopInset(() => $('hud').getBoundingClientRect().bottom - app.getBoundingClientRect().top);
+const hud = createHud({ params: new URLSearchParams(location.search), onApply: applySettings, getInfo: () => info });
+hud.setMode('orbit');
+window.__ui = { info, hud };   // for the console and the screenshot scripts
+
 async function load() {
   const t0 = performance.now();
   let asm;
@@ -372,11 +408,12 @@ async function load() {
   });
   scene.add(asm.root);
   colliders = asm.colliders;
+  const colliderBlocked = makeBlockedTest(colliders);
+  roofs = asm.instanceGroups.filter((g) => g.name.startsWith('atap')).map((group) => ({ group, box: new Box3().setFromObject(group) }))
+    .filter((r) => !r.box.isEmpty());
+  blocked = (a, b) => colliderBlocked(a, b) || roofBlocked(a, b);
   koleksiData = await loadKoleksi(import.meta.env.BASE_URL);
   koleksiTargets = makeTargets(asm.instances, asm.parts, koleksiData);
-  // ?koleksi=<instance id> opens that piece's panel at start (demos, screenshots)
-  const k0 = new URLSearchParams(location.search).get('koleksi');
-  if (k0) showKoleksi(koleksiTargets.find((t) => t.id === k0) ?? null);
   lampLights = createLampLights(scene, asm.lamps);
   lampCores = asm.lampCores;
   lanternCount = asm.lamps.length;
@@ -394,6 +431,7 @@ async function load() {
   asm.loadErrors.push(...hs.errors);
   hotspotGroup = makeHotspotMarkers(hs.hotspots);
   scene.add(hotspotGroup);
+  info.setItems(buildItems({ hotspots: hs.hotspots, targets: koleksiTargets, koleksi: koleksiData }));
   // the walk-mode character is compiled and uploaded with everything else (visible for the warm-up, hidden after)
   character.root.position.set(player.position.x, player.position.y, player.position.z);
   character.root.rotation.y = Math.PI;
@@ -428,6 +466,13 @@ async function load() {
   ready = true;
   needsRender = true;
   if (DEBUG.walk) { perspective = DEBUG.walk; setMode(true); }
+  // Info debug options (demos, screenshots):
+  //   ?koleksi=<instance id>   open that piece's full panel     ?info=<id>   open its card (instance or hotspot id)
+  //   ?hover=<id>              highlight it as if the mouse rested on it (orbit)
+  const q = new URLSearchParams(location.search);
+  if (q.get('koleksi')) info.openById(q.get('koleksi'), { full: true });
+  if (q.get('info')) info.openById(q.get('info'));
+  if (q.get('hover')) info.hoverById(q.get('hover'));
   // where the start-up time goes (shown in the HUD): loading the models, compiling the shaders, and the first frame
   // (which draws the static shadow maps: every lamp's six faces and the sun's)
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -447,7 +492,6 @@ function applyOptions() {
   if (helpers.colliders) helpers.colliders.visible = $('opt-colliders').checked;
   if (helpers.anchors) helpers.anchors.visible = $('opt-anchors').checked;
   if (hotspotGroup) hotspotGroup.visible = $('opt-hotspots').checked;
-  if (!$('opt-hotspots').checked) showHotspot(null);
   setHighlight(highlightEntries, $('opt-highlight').checked);
   setNight($('opt-night').checked);
   setLamps(lampLights, lampCores, { on: $('opt-lamps').checked, shadows: $('opt-lamp-shadows').checked, night: $('opt-night').checked });
@@ -608,13 +652,14 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   let draw = needsRender;
-  if (walking) { updateWalk(dt); updateKoleksiFocus(); draw = true; }
+  if (walking) { updateWalk(dt); draw = true; }
   else if (orbit.update()) draw = true;
   if (!draw) return;
   needsRender = false;
   renderer.render(scene, camera);
+  info.frame(now);                                   // pins, highlight, prompt and card follow the new view
   const gap = lastRender ? now - lastRender : 0;    // time since the previous rendered frame
   lastRender = now;
-  const hit = governor.tick(gap);
+  const hit = governorOn ? governor.tick(gap) : null;
   if (hit) showAuto(hit);
 });
