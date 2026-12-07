@@ -30,6 +30,18 @@ canvas { display: block; }
 #btn-flashlight[aria-pressed="true"] { background: rgb(250 204 21 / 30%); border-color: rgb(250 204 21 / 80%); }
 #btn-flashlight:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
 #btn-flashlight[hidden] { display: none; }
+#persp { display: flex; gap: 4px; align-items: center; }
+#persp[hidden] { display: none; }
+#persp button {
+  padding: 4px 9px; font: inherit; color: white; cursor: pointer;
+  background: rgb(56 189 248 / 12%); border: 1px solid rgb(56 189 248 / 40%); border-radius: 6px;
+}
+#persp button[aria-pressed="true"] { background: rgb(56 189 248 / 40%); border-color: #7dd3fc; }
+#persp button:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+#persp kbd {
+  margin-left: 2px; padding: 1px 6px; font: 11px/1.4 inherit; color: #94a3b8;
+  border: 1px solid rgb(148 163 184 / 50%); border-radius: 4px;
+}
 #check { font-size: 12px; line-height: 1.4; border-top: 1px solid rgb(56 189 248 / 30%); padding-top: 6px; }
 #check .pass { color: #4ade80; font-weight: bold; }
 #check .fail { color: #f87171; font-weight: bold; }

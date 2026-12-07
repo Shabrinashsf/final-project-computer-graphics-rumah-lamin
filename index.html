@@ -19,6 +19,12 @@
         <label><input type="checkbox" id="opt-lamps" checked /> Lamps on</label>
         <label><input type="checkbox" id="opt-lamp-shadows" checked /> Lamp shadows</label>
         <span id="mode-info">Orbit (F: walk)</span>
+        <div id="persp" role="group" aria-label="Perspective (V)" hidden>
+          <button type="button" data-persp="fpp" aria-pressed="true" title="First person">FPP</button>
+          <button type="button" data-persp="tpp" aria-pressed="false" title="Third person">TPP</button>
+          <button type="button" data-persp="spectator" aria-pressed="false" title="Free camera; the character stays put">Spectator</button>
+          <kbd>V</kbd>
+        </div>
         <button type="button" id="btn-flashlight" aria-pressed="false" hidden>Flashlight: off (L)</button>
         <div id="check">Loading…</div>
       </div>

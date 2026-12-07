@@ -11,6 +11,11 @@ import { runCheck } from './viewer/report.js';
 import { loadHotspots, makeHotspotMarkers, pickHotspot } from './viewer/hotspots.js';
 import { PLAYER, createPlayerState, stepPlayer } from './walk/collision.js';
 import { createFlashlight, setFlashlight } from './walk/flashlight.js';
+import { createGait, gaitPose, gaitPreset, stepGait } from './walk/gait.js';
+import { applyPose, createBlobShadow, createCharacter, placeBlobShadow } from './walk/character.js';
+import {
+  PERSPECTIVE_LABEL, RIG, createTpp, fppEye, groundBelow, nextPerspective, stepSpectator, stepTpp,
+} from './walk/camera-rig.js';
 import { createGovernor } from './viewer/perf.js';
 import { createEnvironment } from './viewer/environment.js';
 import { LAMP, createLampLights, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
@@ -88,6 +93,48 @@ let savedOrbit = null;
 const modeInfo = $('mode-info');
 const crosshair = $('crosshair');
 
+// Perspectives while walking (V cycles them, or the HUD buttons): first person, third person (camera
+// orbits the character with the mouse) and a free-flying spectator (the character stays where it was).
+let perspective = 'fpp';
+let gait = createGait({ yaw: Math.PI });   // the character's gait, heading, jump and step smoothing
+const tpp = createTpp();
+let flyPos = null;                         // spectator camera position
+const character = createCharacter();
+const blob = createBlobShadow();
+scene.add(character.root, blob);
+const perspEl = $('persp');
+const MODE_TEXT = {
+  fpp: 'Walk, first person (V: perspective, F: orbit). Click to look; WASD, Shift run, Space jump, L flashlight, E info',
+  tpp: 'Walk, third person (V: perspective, F: orbit). Click, then the mouse orbits the camera; WASD, Shift run, Space jump, L flashlight, E info',
+  spectator: 'Walk, spectator (V: perspective, F: orbit). Click to look; WASD fly, Space/E up, Q/Ctrl down, Shift faster',
+};
+function setPerspective(p) {
+  perspective = p;
+  needsRender = true;
+  // third person: limit how far the camera may look down / up (it orbits the character)
+  pointer.minPolarAngle = p === 'tpp' ? Math.PI / 2 - RIG.pitchMax : 0;
+  pointer.maxPolarAngle = p === 'tpp' ? Math.PI / 2 - RIG.pitchMin : Math.PI;
+  if (p === 'tpp') {
+    euler.setFromQuaternion(camera.quaternion, 'YXZ');
+    euler.x = Math.max(RIG.pitchMin, Math.min(RIG.pitchMax, euler.x));
+    camera.quaternion.setFromEuler(euler);
+    tpp.pivot = null; tpp.dist = null;
+  }
+  if (p === 'spectator') {
+    flyPos = DEBUG.fly ?? { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+    DEBUG.fly = null;
+  }
+  character.root.visible = walking && p !== 'fpp';
+  blob.visible = walking;
+  for (const b of perspEl.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.persp === p));
+  if (walking) modeInfo.textContent = MODE_TEXT[p];
+  koleksiFocus = null; koleksiHint.hidden = true;
+}
+for (const b of perspEl.querySelectorAll('button')) b.addEventListener('click', () => {
+  if (walking) setPerspective(b.dataset.persp);
+  b.blur();
+});
+
 // Flashlight (walk mode only): L or the HUD button toggles it.
 const flashlight = createFlashlight(camera);
 const flashBtn = $('btn-flashlight');
@@ -108,10 +155,11 @@ function setMode(walk) {
   if (walk) {
     savedOrbit = { pos: camera.position.clone(), target: orbit.target.clone() };
     orbit.enabled = false;
-    player = createPlayerState();
+    player = createPlayerState(DEBUG.at ?? undefined);
+    gait = createGait({ yaw: Math.PI });   // facing -Z, like the camera
     camera.rotation.set(0, 0, 0, 'YXZ'); // facing -Z
+    if (DEBUG.view) camera.rotation.set(DEBUG.view[1], DEBUG.view[0], 0, 'YXZ');
     camera.position.set(player.position.x, player.position.y + PLAYER.eye, player.position.z);
-    modeInfo.textContent = 'Walk (F: orbit) — click to look, WASD, Shift run, Space jump, L flashlight, E info';
   } else {
     if (pointer.isLocked) pointer.unlock();
     keys.clear();
@@ -126,6 +174,8 @@ function setMode(walk) {
   crosshair.hidden = !walk;
   if (!walk) { koleksiFocus = null; koleksiHint.hidden = true; }
   flashBtn.hidden = !walk;
+  perspEl.hidden = !walk;
+  setPerspective(perspective);
   toggleFlashlight(false); // always start a walk with the light off; switch it off when leaving
 }
 
@@ -151,7 +201,9 @@ function koleksiAt(ndcX, ndcY, maxDist) {
 }
 // while walking: what the crosshair rests on, within reach (called every rendered frame)
 function updateKoleksiFocus() {
-  const t = walking && pointer.isLocked ? koleksiAt(0, 0, KOLEKSI_REACH) : null;
+  // third person: the reach is measured from the character's head, which is some way in front of the camera
+  const reach = KOLEKSI_REACH + (perspective === 'tpp' && tpp.pivot ? camera.position.distanceTo(tpp.pivot) : 0);
+  const t = walking && pointer.isLocked && perspective !== 'spectator' ? koleksiAt(0, 0, reach) : null;
   if (t === koleksiFocus) return;
   koleksiFocus = t;
   koleksiHint.hidden = !t;
@@ -193,30 +245,71 @@ function showHotspot(h) {
 }
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && koleksiShown) { showKoleksi(null); return; }
-  if (e.code === 'KeyE' && !e.repeat && walking) { showKoleksi(koleksiFocus && koleksiFocus !== koleksiShown ? koleksiFocus : null); return; }
+  if (e.code === 'KeyV' && !e.repeat && walking) { setPerspective(nextPerspective(perspective)); return; }
+  if (e.code === 'KeyE' && !e.repeat && walking && perspective !== 'spectator') { showKoleksi(koleksiFocus && koleksiFocus !== koleksiShown ? koleksiFocus : null); return; }
   if (e.code === 'KeyF' && !e.repeat) { setMode(!walking); return; }
   if (e.code === 'KeyL' && !e.repeat && walking) { toggleFlashlight(); return; }
   if (walking) {
     keys.add(e.code);
-    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'Space' || (perspective === 'spectator' && e.ctrlKey)) e.preventDefault();
   }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
 
 const euler = new Euler(0, 0, 0, 'YXZ');
+const prevFeet = { x: 0, y: 0, z: 0 };
 function updateWalk(dt) {
-  if (!pointer.isLocked) return;
   euler.setFromQuaternion(camera.quaternion, 'YXZ');
-  const input = {
-    forward: (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0),
-    right: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
-    jump: keys.has('Space'),
-    run: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-    yaw: euler.y,
-  };
+  const yaw = euler.y, pitch = euler.x;
+  const live = pointer.isLocked;                 // keys only count while the mouse is captured
+  const key = (...codes) => (live && codes.some((c) => keys.has(c)) ? 1 : 0);
+  const fwd = key('KeyW') - key('KeyS'), right = key('KeyD') - key('KeyA'), run = key('ShiftLeft', 'ShiftRight') === 1;
+  const drive = perspective !== 'spectator' && !DEBUG.pose;   // the spectator leaves the character where it is
+  const input = { forward: drive ? fwd : 0, right: drive ? right : 0, jump: gait.fireJump, run, yaw };
+  prevFeet.x = player.position.x; prevFeet.y = player.position.y; prevFeet.z = player.position.z;
   player = stepPlayer(player, input, colliders, dt);
-  camera.position.set(player.position.x, player.position.y + PLAYER.eye, player.position.z);
+  const p = player.position;
+
+  // the body's heading: the view direction in first person; in third person it turns towards where it walks
+  let face = null;
+  if (perspective === 'fpp') face = yaw + Math.PI;
+  else if (perspective === 'tpp' && (input.forward || input.right)) {
+    const sy = Math.sin(yaw), cy = Math.cos(yaw);
+    face = Math.atan2(-sy * input.forward + cy * input.right, -cy * input.forward - sy * input.right);
+  }
+  if (DEBUG.pose) {
+    gait = gaitPreset(DEBUG.pose.kind, DEBUG.pose.x);
+    gait.yaw = gait.moveYaw = DEBUG.face ?? yaw + Math.PI;
+  } else {
+    stepGait(gait, {
+      dx: p.x - prevFeet.x, dz: p.z - prevFeet.z, y: p.y, vy: player.velocity.y, onGround: player.onGround,
+      wantJump: drive && key('Space') === 1, face,
+    }, dt);
+  }
+  const lift = DEBUG.pose?.kind === 'jump' ? Math.max(0, 6.5 * DEBUG.pose.x - 11 * DEBUG.pose.x ** 2) : 0;   // ?pose=jump: show it in the air
+  const bodyY = p.y + gait.yOff + lift;
+
+  if (perspective === 'fpp') {
+    const e = fppEye(p, gait, yaw);
+    camera.position.set(e.x, e.y + lift, e.z);
+  } else if (perspective === 'tpp') {
+    const c = stepTpp(tpp, { x: p.x, y: bodyY + RIG.pivot, z: p.z }, yaw, pitch, colliders, dt);
+    camera.position.set(c.x, c.y, c.z);
+  } else {
+    flyPos = stepSpectator(flyPos, {
+      forward: fwd, right, fast: run,
+      up: key('Space', 'KeyE') - key('KeyQ', 'ControlLeft', 'ControlRight'),
+    }, yaw, pitch, dt);
+    camera.position.set(flyPos.x, flyPos.y, flyPos.z);
+  }
+
+  character.root.position.set(p.x, bodyY, p.z);
+  character.root.rotation.y = gait.yaw;
+  if (character.root.visible) applyPose(character, gaitPose(gait));
+  const ground = player.onGround ? p.y + gait.yOff : groundBelow(colliders, p.x, p.z, p.y + 0.01);
+  blob.visible = ground > -Infinity;
+  if (blob.visible) placeBlobShadow(blob, p.x, ground, p.z, bodyY);
 }
 
 // ---------------------------------------------------------------- performance
@@ -301,6 +394,11 @@ async function load() {
   asm.loadErrors.push(...hs.errors);
   hotspotGroup = makeHotspotMarkers(hs.hotspots);
   scene.add(hotspotGroup);
+  // the walk-mode character is compiled and uploaded with everything else (visible for the warm-up, hidden after)
+  character.root.position.set(player.position.x, player.position.y, player.position.z);
+  character.root.rotation.y = Math.PI;
+  applyPose(character, gaitPose(gait));
+  placeBlobShadow(blob, player.position.x, player.position.y, player.position.z, player.position.y);
   runCheck(asm, checkEl);
   window.__ready = true;
   const lampLine = document.createElement('div');
@@ -326,8 +424,10 @@ async function load() {
   for (const [o, f] of culled) o.frustumCulled = f;
   const t2 = performance.now();
   prep.remove();
+  character.root.visible = blob.visible = false;
   ready = true;
   needsRender = true;
+  if (DEBUG.walk) { perspective = DEBUG.walk; setMode(true); }
   // where the start-up time goes (shown in the HUD): loading the models, compiling the shaders, and the first frame
   // (which draws the static shadow maps: every lamp's six faces and the sun's)
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -372,6 +472,28 @@ if (params.get('lampshadows') === '0') $('opt-lamp-shadows').checked = false;
 if (params.get('shadowzones')) LAMP.shadowZones = params.get('shadowzones').split(',');
 if (params.get('merge') === '0') LAMP.merge = false;
 const vec = (s) => (s ? s.split(',').map(Number) : null);
+// Walk-mode debug options (screenshots, demos; they only choose a start state):
+//   ?walk=fpp|tpp|spectator   start walking in that perspective (?walk alone: first person)
+//   ?at=x,y,z                 where the walker starts (feet), instead of the left stair
+//   ?view=yaw,pitch           start view direction in degrees (yaw 0 looks down -Z)
+//   ?pose=idle|walk,<phase>|run,<phase>|jump,<s in the air>|fall,<s>|land,<s>|crouch,<s>
+//                             freeze the character in that pose (movement keys are ignored)
+//   ?face=deg                 the character's heading for ?pose (0 faces +Z; default: away from the camera)
+//   ?fly=x,y,z                spectator camera start position
+const DEBUG = (() => {
+  const w = params.get('walk');
+  const d = { walk: w === null ? null : ['fpp', 'tpp', 'spectator'].includes(w) ? w : 'fpp' };
+  const at = vec(params.get('at'));
+  if (at?.length === 3) d.at = { x: at[0], y: at[1], z: at[2] };
+  const view = vec(params.get('view'));
+  if (view?.length === 2) d.view = view.map((v) => (v * Math.PI) / 180);
+  const pose = params.get('pose')?.split(',');
+  if (pose) d.pose = { kind: pose[0], x: Number(pose[1] ?? 0) || 0 };
+  if (params.has('face')) d.face = (Number(params.get('face')) * Math.PI) / 180;
+  const fly = vec(params.get('fly'));
+  if (fly?.length === 3) d.fly = { x: fly[0], y: fly[1], z: fly[2] };
+  return d;
+})();
 const camAt = vec(params.get('cam')), lookAt = vec(params.get('look'));
 if (camAt?.length === 3) camera.position.set(...camAt);
 if (lookAt?.length === 3) orbit.target.set(...lookAt);
