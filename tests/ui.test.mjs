@@ -74,8 +74,8 @@ test('settings: choosing "Tinggi" turns the lamp shadows on; the quality plan', 
   assert.equal(applyChange(off, 'quality', 'low').lampShadows, false, 'the choice itself stays; low only overrides it in the plan');
   assert.equal(applyChange(off, 'fov', 200).fov, 90);
   assert.equal(applyChange(off, 'bogus', 1), off);
-  assert.deepEqual(qualityPlan({ ...DEFAULTS }, 2), { governor: true, lampShadows: true, pixelRatio: 1.5 });
-  assert.deepEqual(qualityPlan({ ...DEFAULTS, quality: 'high', lampShadows: true }, 1), { governor: false, lampShadows: true, pixelRatio: 1 });
+  assert.deepEqual(qualityPlan({ ...DEFAULTS }, 2), { governor: true, lampShadows: true, lampPool: false, pixelRatio: 1.5 });
+  assert.deepEqual(qualityPlan({ ...DEFAULTS, quality: 'high', lampShadows: true }, 1), { governor: false, lampShadows: true, lampPool: false, pixelRatio: 1 });
   const low1 = qualityPlan({ ...DEFAULTS, quality: 'low' }, 1);
   assert.equal(low1.governor, false);
   assert.equal(low1.lampShadows, false);

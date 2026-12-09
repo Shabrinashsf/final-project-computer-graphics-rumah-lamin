@@ -1,6 +1,6 @@
 // The info system: one way to discover and read about the hotspots and the collection pieces (items.js builds the list).
 //   markers   small HTML pins placed on each item's anchor (projected every rendered frame), faded by distance
-//   highlight orbit: the piece under the mouse; walk: the piece / hotspot the crosshair rests on within reach
+//   focus     orbit: the piece under the mouse; walk: the piece / hotspot the crosshair rests on within reach (its pin is marked, no outline)
 //   card      a small card beside the object with a leader line (DOM + SVG); "Selengkapnya" opens the full side panel
 //   panel     the existing collection panel (#koleksi, koleksi.js renderPanel); hotspots use the same layout
 // The viewer renders on demand: hover only asks for a frame when the hovered item changes, and everything here is
@@ -8,7 +8,6 @@
 import { Box3, Ray, Raycaster, Vector2, Vector3 } from 'three';
 import { renderPanel } from '../viewer/koleksi.js';
 import { aimTarget, findItem, markerState, placeCard } from './items.js';
-import { createHighlight } from './highlight.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SVG = 'http://www.w3.org/2000/svg';
@@ -28,9 +27,6 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
   let lastOcclusion = 0;
   let hotItem = null;          // the item whose pin is marked as highlighted
   let openPin = null;          // the item whose pin is marked as open
-
-  const highlight = createHighlight();
-  scene.add(highlight.object);
 
   // ---- DOM
   const pinsLayer = el('div', 'ui-pins'); pinsLayer.id = 'ui-pins';
@@ -68,11 +64,10 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
     requestRender();
   }
 
-  // ---- highlight + prompt
+  // ---- focus (pin marking) + prompt
   function focusItem() { return getMode() === 'orbit' ? hovered : aimed; }
   function refreshHighlight() {
     const f = settings.info ? focusItem() ?? (view === 'card' ? open : null) : null;
-    if (highlight.show(f?.box ?? null)) requestRender();
     if (open !== openPin) {
       pins.get(openPin?.id)?.el.classList.remove('is-open');
       pins.get(open?.id)?.el.classList.add('is-open');
@@ -240,7 +235,6 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
     }
     if (!walk && aimed) aimed = null;
     refreshHighlight();
-    highlight.pulse(nowMs);
 
     // pins
     for (const it of items) {

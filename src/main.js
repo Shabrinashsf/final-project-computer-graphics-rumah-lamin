@@ -19,7 +19,7 @@ import {
 } from './walk/camera-rig.js';
 import { createGovernor } from './viewer/perf.js';
 import { createEnvironment } from './viewer/environment.js';
-import { LAMP, createLampLights, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
+import { LAMP, createLampLights, disposeLampLights, updateLamps, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
 import { loadKoleksi, makeTargets } from './viewer/koleksi.js';
 import { createHud, isTypingTarget } from './ui/hud.js';
 import { createInfo, makeBlockedTest } from './ui/info.js';
@@ -317,7 +317,14 @@ function setResolution(ratio) {
   needsRender = true;
 }
 let governorOn = params0().get('perf') !== 'off';   // the quality setting turns it off for Tinggi / Rendah
+// The lantern lights: one per lantern (18, every closed room's lanterns cast shadows) is the default; the pool of 4 near the visitor is the cheaper tier.
+function rebuildLamps() {
+  disposeLampLights(lampLights);
+  lampLights = createLampLights(scene, lampPositions, orbit.target);
+  applyOptions();
+}
 const governor = params0().get('perf') === 'off' ? { tick: () => null, reset() {} } : createGovernor([
+  { name: 'lamp pool (4 lights near you)', applicable: () => !LAMP.pool && !LAMP.merge && lampLights.length > 0, apply: () => { LAMP.pool = true; rebuildLamps(); } },
   { name: 'lamp shadows off', applicable: () => $('opt-lamp-shadows').checked, apply: () => { $('opt-lamp-shadows').checked = false; applyOptions(); } },
   { name: 'resolution 1x', applicable: () => renderer.getPixelRatio() > 1, apply: () => setResolution(1) },
   { name: 'resolution 0.75x', applicable: () => renderer.getPixelRatio() > 0.75, apply: () => setResolution(0.75) },
@@ -362,6 +369,8 @@ function applySettings(s, key) {
     const plan = qualityPlan(s, window.devicePixelRatio);
     governorOn = plan.governor && params0().get('perf') !== 'off';
     $('opt-lamp-shadows').checked = plan.lampShadows;
+    const pool = params0().get('pool') === '1' ? true : params0().get('pool') === '0' ? false : plan.lampPool;   // ?pool=1 / ?pool=0 force a tier
+    if (pool !== LAMP.pool && !LAMP.merge) { LAMP.pool = pool; if (lampLights.length) rebuildLamps(); }
     if (renderer.getPixelRatio() !== plan.pixelRatio) setResolution(plan.pixelRatio);
     governor.reset();
     if (key !== null) applyOptions();      // at start-up load() applies them before the first frame
@@ -413,8 +422,8 @@ async function load() {
     .filter((r) => !r.box.isEmpty());
   blocked = (a, b) => colliderBlocked(a, b) || roofBlocked(a, b);
   koleksiData = await loadKoleksi(import.meta.env.BASE_URL);
-  koleksiTargets = makeTargets(asm.instances, asm.parts, koleksiData);
-  lampLights = createLampLights(scene, asm.lamps);
+  koleksiTargets = [...makeTargets(asm.instances, asm.parts, koleksiData), ...asm.decor.filter((t) => koleksiData.items?.[t.key])];   // pieces on display + the mandau and hudoq above the doors
+  lampLights = createLampLights(scene, asm.lamps, orbit.target);
   lampCores = asm.lampCores;
   lanternCount = asm.lamps.length;
   lampPositions = asm.lamps;
@@ -460,12 +469,18 @@ async function load() {
   renderer.render(scene, camera);
   renderer.getContext().finish();
   for (const [o, f] of culled) o.frustumCulled = f;
+  // The warm-up frame drew the walk-mode character and its round blob shadow; draw the real first frame right away
+  // (same task, so the browser never presents the warm-up one) instead of leaving it on screen until the next tick.
+  character.root.visible = blob.visible = false;
+  renderer.render(scene, camera);
   const t2 = performance.now();
   prep.remove();
-  character.root.visible = blob.visible = false;
   ready = true;
   needsRender = true;
-  if (DEBUG.walk) { perspective = DEBUG.walk; setMode(true); }
+  if (DEBUG.walk) {
+    perspective = DEBUG.walk; setMode(true);
+    for (let i = 0; i < 2; i++) updateLamps(lampLights, lampFocus(), 10, true);   // start walking: the lamp pool is at the visitor at once, no fade
+  }
   // Info debug options (demos, screenshots):
   //   ?koleksi=<instance id>   open that piece's full panel     ?info=<id>   open its card (instance or hotspot id)
   //   ?hover=<id>              highlight it as if the mouse rested on it (orbit)
@@ -506,15 +521,16 @@ function applyOptions() {
   });
 });
 
-// URL options (handy for demos and screenshots): ?night starts in night mode;
+// URL options (handy for demos and screenshots): ?night starts in night mode; ?colliders shows the collision boxes;
 // ?cam=x,y,z&look=x,y,z places the orbit camera.
 const params = new URLSearchParams(location.search);
 if (params.has('night')) $('opt-night').checked = true;
+if (params.has('colliders')) $('opt-colliders').checked = true;   // ?colliders shows the collision boxes
 if (params.get('placeholders') === '0') $('opt-placeholders').checked = false;
 if (params.get('lamps') === '0') $('opt-lamps').checked = false;
 if (params.get('lampshadows') === '0') $('opt-lamp-shadows').checked = false;
 if (params.get('shadowzones')) LAMP.shadowZones = params.get('shadowzones').split(',');
-if (params.get('merge') === '0') LAMP.merge = false;
+if (params.get('merge') === '1') LAMP.merge = true;   // the old shared lights (cheaper)
 const vec = (s) => (s ? s.split(',').map(Number) : null);
 // Walk-mode debug options (screenshots, demos; they only choose a start state):
 //   ?walk=fpp|tpp|spectator   start walking in that perspective (?walk alone: first person)
@@ -600,22 +616,23 @@ async function runBench(n) {
   // (turbo, other programs) from favouring one of them.
   const rounds = Number(params.get('matrix') || 0);
   if (rounds) {
-    const ALL = ['tilong', 'amin'];
+    const ALL = ['tilong', 'amin', 'atang'];
     const configs = [
       { name: 'A lamps off', lamps: false },
-      { name: 'B old: 17 lights, no shadows', merge: false, shadows: false },
-      { name: 'C old: 17 lights + 8 shadow maps', merge: false, zones: ALL },
-      { name: 'D new: 7 lights, no shadows', shadows: false },
-      { name: 'E new default: 7 lights + 2 shadow maps', zones: ['tilong'] },
-      { name: 'F new: 7 lights + 4 shadow maps', zones: ALL },
+      { name: 'B pool: 4 lights, no shadows', mode: 'pool', shadows: false },
+      { name: 'C pool default: 4 lights + 2 shadow maps', mode: 'pool' },
+      { name: 'D per lantern: 18 lights, no shadows', mode: 'lantern', shadows: false },
+      { name: 'E per lantern: 18 lights + 5 shadow maps', mode: 'lantern', zones: ALL },
+      { name: 'F merged: 8 lights, no shadows', mode: 'merged', shadows: false },
     ];
     const times = configs.map(() => []);
     for (let r = 0; r < rounds; r++) {
       for (const [i, c] of configs.entries()) {
-        for (const l of lampLights) { scene.remove(l); l.shadow?.map?.dispose(); l.dispose?.(); }
-        LAMP.merge = c.merge ?? true;
-        LAMP.shadowZones = c.zones ?? ['tilong'];
-        lampLights = createLampLights(scene, lampPositions);
+        disposeLampLights(lampLights);
+        LAMP.merge = c.mode === 'merged';
+        LAMP.pool = c.mode !== 'lantern' && c.mode !== 'merged';   // (the bench compares the lamp modes: its configs say which)
+        LAMP.shadowZones = c.zones ?? ALL;
+        lampLights = createLampLights(scene, lampPositions, orbit.target);
         $('opt-lamps').checked = c.lamps !== false;
         $('opt-lamp-shadows').checked = c.shadows !== false;
         applyOptions();
@@ -645,6 +662,12 @@ window.addEventListener('resize', () => {
 // Render only when something changed: while walking (the camera is always moving), while the orbit
 // camera moves or is still gliding to a stop (damping), and after an option, size or mode change.
 // A still scene costs nothing, which also keeps a laptop cool and quiet.
+// Where the lantern pool looks for the nearest lanterns: the visitor's eye (first person, spectator), the body (third person) or the orbit target.
+function lampFocus() {
+  if (!walking) return orbit.target;
+  if (perspective === 'tpp') return { x: player.position.x, y: player.position.y + 1.2, z: player.position.z };
+  return camera.position;
+}
 let last = performance.now();
 let lastRender = 0;
 renderer.setAnimationLoop((now) => {
@@ -654,6 +677,7 @@ renderer.setAnimationLoop((now) => {
   let draw = needsRender;
   if (walking) { updateWalk(dt); draw = true; }
   else if (orbit.update()) draw = true;
+  if (lampLights.length && updateLamps(lampLights, lampFocus(), dt)) draw = true;   // the light pool follows the visitor (fades are drawn too)
   if (!draw) return;
   needsRender = false;
   renderer.render(scene, camera);

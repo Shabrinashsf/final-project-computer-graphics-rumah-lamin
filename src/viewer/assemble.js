@@ -69,6 +69,20 @@ export async function assemble() {
     inst.userData.component = inst.name;
   }
 
+  // Wall decor with its own info: the mandau and the hudoq mask above each front door are groups inside the wall part
+  // (`hudoq_<k>`, `mandau_<k>_kiri|kanan`), not instances. Their world boxes are read here, before the instancing below
+  // takes their meshes away. Same shape as makeTargets' targets (koleksi.js): { id, key, box }.
+  const decor = [];
+  root.traverse((n) => {
+    const m = /^(hudoq|mandau)_(\d+)(?:_(kiri|kanan))?(?:_\d+)?$/.exec(n.name);   // GLTFLoader may add a _1 to repeated names
+    if (!m || n.isMesh) return;
+    const box = new Box3().setFromObject(n);
+    if (box.isEmpty()) return;
+    let inst = n;
+    while (inst.parent && inst.parent !== root) inst = inst.parent;
+    decor.push({ id: `${inst.name}:${n.name}`, key: m[1] === 'hudoq' ? 'topeng_hudoq' : 'mandau', box: box.expandByScalar(0.03) });
+  });
+
   const chunks = chunkBigMeshes(root);
 
   // col_* meshes: hidden, world boxes collected for walking. Everything else casts/receives shadows.
@@ -93,13 +107,13 @@ export async function assemble() {
     if (!/^anchor_cahaya(_\d+)?$/.test(n.name)) return;
     let inst = n;
     while (inst.parent && inst.parent.parent !== root) inst = inst.parent;
-    lamps.push({ id: inst.name, position: n.getWorldPosition(new Vector3()) });
+    lamps.push({ id: inst.name, position: n.getWorldPosition(new Vector3()), node: n });
   });
   const instanced = instanceRepeats(root);
   const lampCores = [];
   root.traverse((n) => { if (n.isMesh && n.name.startsWith('lampu_cahaya')) lampCores.push(n); });
 
-  return { manifest, root, instanceGroups, instances, solveErrors: [], parts, colliders, loadErrors, instanced, lamps, lampCores, chunks };
+  return { manifest, root, instanceGroups, instances, solveErrors: [], parts, colliders, loadErrors, instanced, lamps, lampCores, chunks, decor };
 }
 
 // GPU instancing: visible meshes that share one geometry and material (deck pillars, support posts,
