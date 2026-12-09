@@ -285,7 +285,8 @@ export function tiangPenyangga(H) {
     ...sikuNodes(merge('siku', siku)),
     collider('col_tiang_penyangga', -half, 0, -half, half, H, half),
     collider('col_tiang_penyangga_umpak', -umpakHalf, 0, -umpakHalf, umpakHalf, umpakTop, umpakHalf),
-    collider('col_tiang_penyangga_kaki', -footHalf, umpakTop, -footHalf, footHalf, baseTop, footHalf),
+    // the carved foot's collider runs up the whole post: ending at the foot's top (1.2 m) left a ledge a jumping visitor could stand on, a metre up the post
+    collider('col_tiang_penyangga_kaki', -footHalf, umpakTop, -footHalf, footHalf, H, footHalf),
     anchor('anchor_base', 0, 0, 0),
     anchor('anchor_top', 0, H, 0),
     // lamp hooks: the bottom of the left and right bracket tips (lampu.glb hangs from them)

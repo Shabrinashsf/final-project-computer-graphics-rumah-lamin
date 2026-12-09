@@ -8,7 +8,7 @@
 // anchor_cahaya marks the light centre: the viewer puts a point light there.
 // The lantern does not cast shadows, so its own light is not blocked by its panels.
 import * as THREE from 'three';
-import { MAT, meterUVs, cylinder, boxFromMin, anchor, merge, group, simplify } from '../lib/geom.mjs';
+import { MAT, meterUVs, cylinder, boxFromMin, collider, anchor, merge, group, simplify } from '../lib/geom.mjs';
 
 const R = 0.15;            // hexagon radius (corner posts)
 const BODY = [-0.16, -0.44]; // body top / bottom (y)
@@ -75,7 +75,11 @@ export function lampu() {
 
   const kayu = simplify(merge('lampu_kayu', wood), 0.5, 0.002);
   for (const m of [kayu, core]) m.userData.castShadow = false;
+  // one box round the lantern (a hexagon, 0.4 m across): it hangs above the walkway, so only a jump or the third-person camera meets it
+  kayu.geometry.computeBoundingBox();
+  const bb = kayu.geometry.boundingBox;
   return group('lampu', kayu, core,
+    collider('col_lampu', bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z),
     anchor('anchor_gantung', 0, 0, 0),
     anchor('anchor_cahaya', 0, yMid, 0));
 }

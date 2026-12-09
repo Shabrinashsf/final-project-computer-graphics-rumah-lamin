@@ -1,6 +1,6 @@
 // Furniture parts for the side rooms (the "tilong"): one part per piece, built from the raw models in
 // parts/interior/raw/ (Sketchfab / hand made, any compression). Each part: origin at the centre of its footprint on the floor,
-// y up, its front (the side a person uses it from; for a bed the foot end) towards +z, one box collider (none for the mat).
+// y up, its front (the side a person uses it from; for a bed the foot end) towards +z, colliders that follow its shape (none for the mat).
 //   scale     raw units -> metres      rawY  the raw model's height in raw units (the loader sizes by height)
 //   yaw       degrees baked into the geometry to turn the raw model so that its front faces +z (the raw chair faces +x: -90)
 //   stretchY  extra height factor (the raw desk is 0.59 m high at its size: a desk is 0.76 m, so its chairs fit)
@@ -8,6 +8,7 @@
 import path from 'node:path';
 import * as THREE from 'three';
 import { anchor, collider, group } from '../lib/geom.mjs';
+import { shapeColliders } from '../lib/shape-collider.mjs';
 import { loadSketchfabParts } from '../lib/sketchfab.mjs';
 
 const RAW = path.resolve(import.meta.dirname, '../../parts/interior/raw');
@@ -47,6 +48,6 @@ export async function perabot(name) {
   const box = new THREE.Box3();
   for (const m of meshes) { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox); }
   const kids = [...meshes, anchor('anchor_base', 0, 0, 0)];
-  if (sp.collider) kids.push(collider('col_' + name, box.min.x, 0, box.min.z, box.max.x, box.max.y, box.max.z));
+  if (sp.collider) kids.push(...shapeColliders(name, meshes.map((m) => m.geometry), { maxBoxes: sp.maxBoxes }));   // follows the shape: see shape-collider.mjs
   return { root: group(name, kids), size: box.getSize(new THREE.Vector3()), triangles: meshes.reduce((n, m) => n + m.geometry.index.count / 3, 0) };
 }

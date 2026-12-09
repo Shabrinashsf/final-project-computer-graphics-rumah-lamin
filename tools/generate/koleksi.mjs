@@ -10,7 +10,8 @@
 //   tilt, mirror  wall pieces: lean (rad, about z) and mirror image (the right mandau)
 import path from 'node:path';
 import * as THREE from 'three';
-import { anchor, group } from '../lib/geom.mjs';
+import { anchor, collider, group } from '../lib/geom.mjs';
+import { shapeColliders } from '../lib/shape-collider.mjs';
 import { loadSketchfabParts } from '../lib/sketchfab.mjs';
 
 const RAW = path.resolve(import.meta.dirname, '../../parts/interior/raw');
@@ -20,13 +21,13 @@ export const KOLEKSI = {
   gucci:          { file: 'display/gucci.glb',                       rawY: 1.95,  scale: 0.42 / 1.95,  tris: 2500, maps: SCAN },    // jar, 0.42 m high
   engge:          { file: 'display/engge_dayak.glb',                 rawY: 0.874, scale: 0.42 / 0.874, tris: 3000, maps: SCAN, err: 0.12 },    // 0.42 m
   // two sapeks lie on the usei floor in front of the middle of the front wall (leveled, face up, the neck at -x; the second is turned 180° by its anchor)
-  sapek_rebah:    { file: 'display/sapek.glb',                       rawY: 1.771, scale: 1.6 / 4.008,  tris: 3000, maps: ['base'], level: true, neckLeft: true },
+  sapek_rebah:    { file: 'display/sapek.glb',                       rawY: 1.771, scale: 1.6 / 4.008,  tris: 3000, maps: ['base'], level: true, neckLeft: true, collide: true, minColH: 0.4 },
   // the sapek (lute, ~1.7 m) hangs on the partition walls (x ±7), its face to the room, the neck towards the back (the gong's corner); the two walls mirror each other
   sapek_kanan:    { file: 'display/sapek.glb',                       rawY: 1.771, scale: 1.6 / 4.008,  tris: 3000, maps: ['base'], level: true, hang: true, back: true },
   sapek_kiri:     { file: 'display/sapek.glb',                       rawY: 1.771, scale: 1.6 / 4.008,  tris: 3000, maps: ['base'], level: true, hang: true, back: true, mirror: true },
   ambinan:        { file: 'display/ambinan_dayak.glb',               rawY: 0.513, scale: 0.6 / 1.115,  tris: 3000, maps: SCAN, err: 0.06 },    // 0.6 m wide
   skull:          { file: 'display/ukir_skull_dayak_kalimantan.glb', rawY: 1.891, scale: 0.38 / 1.891, tris: 3500, maps: SCAN, err: 0.06 },    // carved skull, 0.38 m
-  gong:           { file: 'display/gong.glb',                        rawY: 2.18,  scale: 0.8,          tris: 5000, maps: ['base'] },                  // gong on its frame, 1.58 x 1.74 m: one in each back corner
+  gong:           { file: 'display/gong.glb',                        rawY: 2.18,  scale: 0.8,          tris: 5000, maps: ['base'], collide: true },                  // gong on its frame, 1.58 x 1.74 m: one in each back corner
   // wall pieces (back at z 0, the front towards +z)
   paddle:         { file: 'display/iban_dayak_paddle.glb',           rawY: 8.631, scale: 0.18,         tris: 3000, maps: ['base'], back: true, align: 1.65 },   // paddle, hung upright, 1.65 m, the blade down
   tameng_dinding: { file: 'tameng.glb',                              rawY: 4.93,  scale: 1.2 / 4.93,   tris: 2500, maps: ['base', 'normal'], back: true },   // shield, 1.2 m
@@ -82,7 +83,15 @@ export async function koleksi(name) {
     mesh.userData.castShadow = false;
     return mesh;
   });
-  return group(name, meshes, anchor('anchor_base', 0, 0, 0));
+  const kids = [...meshes, anchor('anchor_base', 0, 0, 0)];
+  if (sp.collide) {                                                            // floor pieces block walking (wall pieces and table tops do not need one)
+    if (sp.minColH) {                                                          // a low piece still blocks (not stepped onto): one box, at least minColH high
+      const box = new THREE.Box3();
+      for (const m of meshes) { m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox); }
+      kids.push(collider('col_' + name, box.min.x, 0, box.min.z, box.max.x, Math.max(box.max.y, sp.minColH), box.max.z));
+    } else kids.push(...shapeColliders(name, meshes.map((m) => m.geometry)));   // boxes that follow the shape (shape-collider.mjs)
+  }
+  return group(name, kids);
 }
 
 // Turn the long axis (principal axis of the vertices in the x-y plane) of a model's geometries to x, then stand it on y 0, centred in x.
