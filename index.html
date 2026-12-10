@@ -1,20 +1,53 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" class="ld-active">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#161310" />
     <title>Rumah Lamin</title>
+    <style>
+      /* loading screen: critical CSS, so it paints before the bundle */
+      html.ld-active, html.ld-active body { background: #161310; }
+      #loading { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+        background: #161310; color: #ebe5d9; font-family: system-ui, 'Segoe UI', Roboto, Arial, sans-serif; opacity: 1; transition: opacity .5s ease; padding: 24px; text-align: center; }
+      #loading.ld-out { opacity: 0; pointer-events: none; }
+      .ld-logo { position: relative; width: 104px; height: 104px; }
+      .ld-logo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .ld-logo-base { opacity: .2; }
+      .ld-logo-fill { clip-path: inset(100% 0 0 0); transition: clip-path .5s ease-out; }
+      .ld-title { font-family: Georgia, 'Times New Roman', serif; font-size: 28px; font-weight: 400; letter-spacing: .02em; margin: 22px 0 2px; }
+      .ld-sub { font-size: 13px; color: #a39c90; margin: 0 0 28px; }
+      .ld-bar { width: min(260px, 70vw); height: 3px; background: rgb(255 255 255 / 9%); border-radius: 2px; overflow: hidden; }
+      .ld-bar-fill { width: 100%; height: 100%; background: #e6c063; transform: scaleX(0); transform-origin: left; transition: transform .5s ease-out; }
+      .ld-row { width: min(260px, 70vw); display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font-size: 12px; color: #a39c90; text-align: left; }
+      .ld-fact { font-family: Georgia, 'Times New Roman', serif; font-style: italic; font-size: 13px; line-height: 1.6; color: #a39c90; margin: 30px 0 0; max-width: 320px; }
+      .ld-motif { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; opacity: .35; background: repeating-linear-gradient(90deg, #e6c063 0 6px, transparent 6px 12px); }
+      @media (prefers-reduced-motion: reduce) { #loading, .ld-logo-fill, .ld-bar-fill { transition: none; } }
+    </style>
   </head>
   <body>
+    <div id="loading" role="status" aria-live="polite">
+      <div class="ld-logo">
+        <svg class="ld-logo-base" viewBox="0 0 64 64" aria-hidden="true" fill="#e6c063"><path d="M32 4 50 14.5v35L32 60 14 49.5v-35Z"/><path d="M32 9.5 45 17v30L32 54.5 19 47V17Z" fill="#161310"/><path d="M19.5 35 24.5 22.5h15L44.5 35ZM26 22.5 32 15.5l6 7ZM21.5 36.5h21v3.2h-21ZM23.5 39.7h3v8h-3ZM30.5 39.7h3v8h-3ZM37.5 39.7h3v8h-3Z"/></svg>
+        <svg class="ld-logo-fill" viewBox="0 0 64 64" aria-hidden="true" fill="#e6c063"><path d="M32 4 50 14.5v35L32 60 14 49.5v-35Z"/><path d="M32 9.5 45 17v30L32 54.5 19 47V17Z" fill="#161310"/><path d="M19.5 35 24.5 22.5h15L44.5 35ZM26 22.5 32 15.5l6 7ZM21.5 36.5h21v3.2h-21ZM23.5 39.7h3v8h-3ZM30.5 39.7h3v8h-3ZM37.5 39.7h3v8h-3Z"/></svg>
+      </div>
+      <h1 class="ld-title">Rumah Lamin</h1>
+      <p class="ld-sub">Rumah adat Dayak, dalam 3D</p>
+      <div class="ld-bar"><div class="ld-bar-fill"></div></div>
+      <div class="ld-row"><span class="ld-stage">Memulai…</span><span class="ld-pct">0%</span></div>
+      <p class="ld-fact"></p>
+      <div class="ld-motif" aria-hidden="true"></div>
+    </div>
     <div id="app">
       <!-- the visitor bar: mode, perspective (walk), Night, Lamps, Flashlight (walk), Info, settings -->
       <div id="hud" class="ui-bar ui-surface" role="toolbar" aria-label="Kontrol tampilan">
-        <span id="ui-mode" class="ui-mode" data-mode="orbit" title="F: ganti Orbit / Jalan">
+        <button type="button" id="ui-mode" class="ui-mode" data-mode="orbit" title="Ganti Orbit / Jalan (F)">
           <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="9" ry="4.5"/></svg>
           <span class="ui-mode-text">Orbit</span>
           <kbd>F</kbd>
-        </span>
+        </button>
         <div id="persp" class="ui-persp" role="group" aria-label="Perspektif (V)" hidden>
           <button type="button" data-persp="fpp" aria-pressed="true" title="Orang pertama">FPP</button>
           <button type="button" data-persp="tpp" aria-pressed="false" title="Orang ketiga">TPP</button>
@@ -40,11 +73,26 @@
           <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
           <span class="ui-label">Info</span>
         </button>
+        <button type="button" id="ui-btn-home" class="ui-btn-bar ui-icon-only" aria-label="Pandangan awal" title="Pandangan awal (R)">
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/></svg>
+          <span class="ui-label">Pandangan awal</span>
+        </button>
+        <button type="button" id="ui-btn-help" class="ui-btn-bar ui-icon-only" aria-pressed="false" aria-label="Bantuan kontrol" title="Bantuan kontrol (H)">
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.5"/></svg>
+          <span class="ui-label">Bantuan</span>
+        </button>
+        <button type="button" id="ui-btn-full" class="ui-btn-bar ui-icon-only" aria-pressed="false" aria-label="Layar penuh" title="Layar penuh (G)" hidden>
+          <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+          <span class="ui-label">Layar penuh</span>
+        </button>
         <button type="button" id="ui-btn-settings" class="ui-btn-bar" aria-label="Pengaturan" title="Pengaturan">
           <svg class="ui-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
           <span class="ui-label">Pengaturan</span>
         </button>
       </div>
+      <div id="ui-room" class="ui-room ui-surface" role="status" aria-live="polite" hidden></div>
+      <p id="ui-start" class="ui-start ui-surface" hidden>Klik layar untuk mulai berjalan</p>
+      <div id="ui-toast" class="ui-toast ui-surface" role="status" aria-live="polite" hidden></div>
       <p id="mode-info" class="ui-help">Seret untuk memutar · klik benda untuk info · F: jalan</p>
 
       <aside id="ui-settings" hidden><input type="checkbox" id="opt-lamp-shadows" checked /></aside>
@@ -54,12 +102,12 @@
       <details id="ui-dev" class="ui-dev ui-surface" hidden>
         <summary>Developer</summary>
         <div class="ui-dev-body">
-          <label><input type="checkbox" id="opt-placeholders" checked /> Show placeholders</label>
-          <label><input type="checkbox" id="opt-hotspots" /> Hotspot spheres (old markers)</label>
-          <label><input type="checkbox" id="opt-colliders" /> Show colliders</label>
-          <label><input type="checkbox" id="opt-anchors" /> Show anchors</label>
-          <label><input type="checkbox" id="opt-highlight" /> Highlight placeholders</label>
-          <div id="check">Loading…</div>
+          <label><input type="checkbox" id="opt-placeholders" checked /> Tampilkan placeholder</label>
+          <label><input type="checkbox" id="opt-hotspots" /> Bola hotspot (penanda lama)</label>
+          <label><input type="checkbox" id="opt-colliders" /> Tampilkan collider</label>
+          <label><input type="checkbox" id="opt-anchors" /> Tampilkan anchor</label>
+          <label><input type="checkbox" id="opt-highlight" /> Sorot placeholder</label>
+          <div id="check">Memuat…</div>
         </div>
       </details>
 

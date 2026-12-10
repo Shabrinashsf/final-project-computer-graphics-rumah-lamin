@@ -200,3 +200,77 @@ test('card: beside the anchor, flipped at the right edge, clamped, clear of the 
   const narrow = placeCard({ cw: 300, ch: 180, vw: 360, vh: 640, ax: 180, ay: 320 });
   assert.ok(narrow.x >= 12 && narrow.x + 300 <= 360 - 12 + 1e-9 || narrow.x === 12, 'a narrow window keeps it on screen');
 });
+
+// ---- UI cleanup: label collisions, the bottom sheet, the touch stick ----
+import { placeLabels, placeCard as placeCard2, SHEET_MAX_W } from '../src/ui/items.js';
+import { stickVector } from '../src/ui/touch.js';
+
+test('placeLabels: overlapping titles keep only the first by priority, then distance', () => {
+  const e = (id, x, y, prio, dist) => ({ id, x, y, r: 7, w: 100, h: 20, dx: 11, want: true, prio, dist });
+  const shown = placeLabels([e('far', 100, 100, 1, 9), e('near', 130, 104, 1, 3), e('piece', 400, 100, 2, 20)]);
+  assert.ok(shown.has('near') && !shown.has('far'), 'the nearer of two overlapping hotspots wins');
+  assert.ok(shown.has('piece'), 'a clear one stays');
+  const top = placeLabels([e('a', 100, 100, 1, 1), e('b', 140, 100, 3, 50)]);
+  assert.ok(top.has('b') && !top.has('a'), 'higher priority (hovered / open) beats distance');
+});
+
+test('placeLabels: a label does not cover another pin\'s dot, and unwanted labels are never shown', () => {
+  const a = { id: 'a', x: 100, y: 100, r: 7, w: 100, h: 20, dx: 11, want: true, prio: 1, dist: 1 };
+  const dot = { id: 'b', x: 150, y: 100, r: 7, w: 50, h: 20, dx: 11, want: false, prio: 1, dist: 2 };
+  assert.equal(placeLabels([a, dot]).size, 0);
+  assert.equal(placeLabels([{ ...a, want: false }]).size, 0);
+  assert.ok(placeLabels([a]).has('a'));
+});
+
+test('placeCard: on a narrow screen the card is a bottom sheet with no leader line', () => {
+  const r = placeCard2({ ax: 100, ay: 200, cw: 360, ch: 180, vw: 390, vh: 800 });
+  assert.equal(r.sheet, true);
+  assert.equal(r.leader, null);
+  assert.equal(r.y, 800 - 180 - 12);
+  assert.ok(r.x >= 0 && r.x + 360 <= 390);
+  const wide = placeCard2({ ax: 100, ay: 200, cw: 320, ch: 180, vw: SHEET_MAX_W + 400, vh: 800 });
+  assert.ok(!wide.sheet && wide.leader);
+});
+
+test('stickVector: dead zone, direction (up is forward) and full travel', () => {
+  assert.deepEqual(stickVector(0, 0), { x: 0, y: 0, mag: 0 });
+  assert.equal(stickVector(3, -2).x, 0, 'inside the dead zone');
+  const up = stickVector(0, -46);
+  assert.ok(Math.abs(up.y - 1) < 1e-9 && Math.abs(up.x) < 1e-9, 'pushed up: forward 1');
+  const right = stickVector(100, 0);
+  assert.ok(Math.abs(right.x - 1) < 1e-9 && right.mag === 1, 'beyond the rim is clamped');
+  const half = stickVector(0, 23);
+  assert.ok(half.y < 0 && half.y > -1, 'pulled down: backwards, partly');
+});
+
+import { roomAt } from '../src/ui/rooms.js';
+test('roomAt: the visitor\'s names for the four rooms, and null outside the house', () => {
+  assert.equal(roomAt(0, -5), 'Dalam amin');
+  assert.equal(roomAt(-11, -5), 'Tilong');
+  assert.equal(roomAt(11, -5), 'Tilong');
+  assert.equal(roomAt(0, 3), 'Usei');
+  assert.equal(roomAt(0, -12.5), 'Atang');
+  assert.equal(roomAt(10, -12.5), null, 'beside the atang is outside');
+  assert.equal(roomAt(0, 12), null, 'in front of the stairs');
+  assert.equal(roomAt(-20, -5), null);
+});
+
+test('hotspot items carry the extra panel fields (facts, function, draft) into the full panel', () => {
+  const h = JSON.parse(fs.readFileSync(new URL('../public/data/hotspot-interior.json', import.meta.url)));
+  const items = buildItems({ hotspots: h.hotspots.map((x) => ({ ...x, area: 'interior' })) });
+  assert.equal(items.length, 4);
+  for (const it of items) {
+    assert.ok(it.full.fakta?.length >= 3 && it.full.fungsi, `${it.title}: facts and function`);
+    assert.equal(it.full.draft, it.srcId === 'atang' ? true : undefined, 'only the atang is still a draft');
+  }
+});
+
+import { ROOM_RECTS, roomRectAt } from '../src/ui/rooms.js';
+test('mini-map rooms agree with roomAt: each rectangle\'s centre is in a room of the same name', () => {
+  for (const r of ROOM_RECTS) {
+    const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
+    assert.equal(roomAt(cx, cz), r.label, r.id);
+    assert.equal(roomRectAt(cx, cz).id, r.id);
+  }
+  assert.equal(roomRectAt(40, 40), null);
+});

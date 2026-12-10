@@ -8,15 +8,16 @@ const LAYOUT = [
       hint: { auto: 'Menurunkan bayangan dan resolusi sendiri bila gambar tersendat.', high: 'Kualitas penuh, tidak diturunkan otomatis.', low: 'Tanpa bayangan lampu, resolusi lebih rendah.' } },
     { key: 'lampShadows', label: 'Bayangan lampu', kind: 'switch' },
     { key: 'fov', label: 'Sudut pandang (FOV)', kind: 'range', unit: '°' },
+    { key: 'minimap', label: 'Denah kecil', kind: 'switch', note: 'Mode jalan (M)' },
   ] },
   { title: 'Info', rows: [
     { key: 'markers', label: 'Penanda', kind: 'select', options: [['always', 'Selalu'], ['near', 'Hanya yang dekat'], ['off', 'Mati']] },
     { key: 'infoStyle', label: 'Gaya info', kind: 'segment', options: [['card', 'Kartu kecil'], ['panel', 'Panel penuh']] },
     { key: 'textSize', label: 'Ukuran teks', kind: 'segment', options: [['s', 'S'], ['m', 'M'], ['l', 'L']] },
-    { key: 'autoInfo', label: 'Tampilkan otomatis saat melihat benda', kind: 'switch', note: 'Mode jalan' },
+    { key: 'autoInfo', label: 'Info otomatis saat membidik', kind: 'switch', note: 'Mode jalan' },
   ] },
   { title: 'Kontrol', rows: [
-    { key: 'sensitivity', label: 'Sensitivitas mouse', kind: 'range', unit: '×' },
+    { key: 'sensitivity', label: 'Sensitivitas melihat', kind: 'range', unit: '×', note: 'Mouse atau geser jari' },
     { key: 'invertY', label: 'Balik sumbu Y', kind: 'switch' },
     { key: 'headBob', label: 'Guncangan kepala saat berjalan', kind: 'switch', note: 'Head bob' },
   ] },
@@ -38,8 +39,9 @@ export function createSettingsPanel({ host, get, onChange, onReset, onClose, lam
   const close = el('button', 'ui-icon-btn', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Tutup pengaturan');
   close.addEventListener('click', () => onClose());
   head.append(title, close);
+  const pause = el('p', 'ui-pause', 'Jalan dijeda · klik layar untuk lanjut'); pause.hidden = true;
   const body = el('div', 'ui-settings-body');
-  host.append(head, body);
+  host.append(head, pause, body);
 
   const sync = [];   // functions that copy the current settings into the controls
   for (const sec of LAYOUT) {
@@ -133,7 +135,8 @@ export function createSettingsPanel({ host, get, onChange, onReset, onClose, lam
   return {
     refresh,
     get isOpen() { return !host.hidden; },
-    show() {
+    show({ paused = false } = {}) {
+      pause.hidden = !paused;
       if (!host.hidden) return;
       returnFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
       refresh();

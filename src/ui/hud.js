@@ -62,7 +62,7 @@ export function createHud({ storage = globalThis.localStorage, params = new URLS
     get settings() { return settings; },
     set,
     toggleInfo: () => set('info', !settings.info),
-    openSettings: () => panel.show(),
+    openSettings: (paused = false) => panel.show({ paused }),
     closeSettings: () => panel.hide(),
     get settingsOpen() { return panel.isOpen; },
     reapply: () => applyAll(null),

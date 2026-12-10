@@ -22,6 +22,10 @@ import { createEnvironment } from './viewer/environment.js';
 import { LAMP, createLampLights, disposeLampLights, updateLamps, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
 import { loadKoleksi, makeTargets } from './viewer/koleksi.js';
 import { createHud, isTypingTarget } from './ui/hud.js';
+import { createLoading } from './ui/loading.js';
+import { createTouchControls } from './ui/touch.js';
+import { roomAt } from './ui/rooms.js';
+import { createMinimap } from './ui/minimap.js';
 import { createInfo, makeBlockedTest } from './ui/info.js';
 import { buildItems } from './ui/items.js';
 import { qualityPlan } from './ui/settings.js';
@@ -111,10 +115,48 @@ const perspEl = $('persp');
 // the help line under the visitor bar
 const MODE_TEXT = {
   orbit: 'Seret untuk memutar · klik benda untuk info · F: jalan',
-  fpp: 'Klik untuk melihat sekitar · WASD jalan, Shift lari, Spasi lompat · E info · L senter · V perspektif · F orbit · Esc pengaturan',
-  tpp: 'Klik, lalu mouse memutar kamera · WASD jalan, Shift lari, Spasi lompat · E info · L senter · V perspektif · F orbit · Esc pengaturan',
-  spectator: 'Klik untuk melihat sekitar · WASD terbang, Spasi/E naik, Q/Ctrl turun, Shift cepat · V perspektif · F orbit · Esc pengaturan',
+  fpp: 'Klik untuk melihat sekitar · WASD jalan · Shift lari · Spasi lompat · E info · V perspektif · F orbit · Esc menu',
+  tpp: 'Klik, lalu mouse memutar kamera · WASD jalan · Shift lari · Spasi lompat · E info · V perspektif · F orbit',
+  spectator: 'Klik untuk melihat sekitar · WASD terbang · Spasi naik · Q turun · Shift cepat · V perspektif · F orbit',
 };
+let helpTimer = 0, helpText = '';
+const helpBtn = $('ui-btn-help');
+function showHelp(text = helpText, ms = 12000) {
+  helpText = text;
+  modeInfo.textContent = text;
+  modeInfo.classList.remove('is-faded');
+  helpBtn?.setAttribute('aria-pressed', 'true');
+  clearTimeout(helpTimer);
+  helpTimer = setTimeout(hideHelp, ms);   // gone after a while; a mode change or the ? button shows it again
+}
+function hideHelp() { clearTimeout(helpTimer); modeInfo.classList.add('is-faded'); helpBtn?.setAttribute('aria-pressed', 'false'); }
+const toggleHelp = () => (modeInfo.classList.contains('is-faded') ? showHelp(helpText, 30000) : hideHelp());
+helpBtn?.addEventListener('click', () => { toggleHelp(); helpBtn.blur(); });
+// a short notice at the bottom (quality lowered, ...)
+let toastTimer = 0;
+function toast(text, ms = 7000) {
+  const t = $('ui-toast');
+  t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+}
+const MODE_TEXT_TOUCH = {
+  orbit: 'Seret untuk memutar · cubit untuk zoom · ketuk penanda untuk info',
+  fpp: 'Stik untuk jalan · seret layar untuk melihat · ketuk penanda untuk info',
+  tpp: 'Stik untuk jalan · seret layar untuk memutar kamera · ketuk penanda untuk info',
+  spectator: 'Stik untuk terbang · Lompat untuk naik · seret layar untuk melihat',
+};
+// touch screens: stick, jump, run and a drag to look (src/ui/touch.js); the drag turns the camera like the mouse does
+function touchLook(dx, dy) {
+  euler.setFromQuaternion(camera.quaternion, 'YXZ');
+  const k = 0.0045 * pointer.pointerSpeed;
+  euler.y -= dx * k;
+  euler.x -= dy * k * (invertY ? -1 : 1);
+  euler.x = Math.max(Math.PI / 2 - pointer.maxPolarAngle, Math.min(Math.PI / 2 - pointer.minPolarAngle, euler.x));
+  camera.quaternion.setFromEuler(euler);
+  needsRender = true;
+}
+const touch = createTouchControls({ host: $('app'), canvas: renderer.domElement, look: touchLook });
 function setPerspective(p) {
   perspective = p;
   needsRender = true;
@@ -134,12 +176,13 @@ function setPerspective(p) {
   character.root.visible = walking && p !== 'fpp';
   blob.visible = walking;
   for (const b of perspEl.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.persp === p));
-  modeInfo.textContent = MODE_TEXT[walking ? p : 'orbit'];
+  showHelp((touch.enabled ? MODE_TEXT_TOUCH : MODE_TEXT)[walking ? p : 'orbit']);
   hud?.setMode(walking ? p : 'orbit');
   info?.modeChanged();
 }
 for (const b of perspEl.querySelectorAll('button')) b.addEventListener('click', () => {
-  if (walking) setPerspective(b.dataset.persp);
+  // on a phone the bar shows only the current perspective: tapping it goes to the next one
+  if (walking) setPerspective(matchMedia('(max-width: 520px)').matches && b.dataset.persp === perspective ? nextPerspective(perspective) : b.dataset.persp);
   b.blur();
 });
 
@@ -179,6 +222,9 @@ function setMode(walk) {
     orbit.update();
   }
   crosshair.hidden = !walk;
+  $('ui-btn-home').hidden = walk;
+  if (!walk) { minimap.update(0, 0, 0, false); $('ui-room').hidden = true; roomShown = null; $('ui-start').hidden = true; }
+  touch.show(walk);
   flashBtn.hidden = !walk;
   perspEl.hidden = !walk;
   setPerspective(perspective);
@@ -218,7 +264,7 @@ window.addEventListener('wheel', (e) => {
 
 renderer.domElement.addEventListener('click', (e) => {
   if (walking) {
-    if (!pointer.isLocked) pointer.lock();
+    if (!pointer.isLocked && !touch.enabled) pointer.lock();   // a touch screen has no pointer lock: it drags instead
     return;
   }
   hud.closeSettings();
@@ -230,7 +276,7 @@ renderer.domElement.addEventListener('click', (e) => {
 pointer.addEventListener('unlock', () => {
   keys.clear();
   if (!walking) return;
-  if (info.isOpen()) info.focusCard(); else hud.openSettings();
+  if (info.isOpen()) info.focusCard(); else hud.openSettings(true);   // Esc in a walk is a pause menu: the panel says so
 });
 pointer.addEventListener('lock', () => { hud.closeSettings(); needsRender = true; });
 
@@ -244,6 +290,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyV' && !e.repeat && walking) { setPerspective(nextPerspective(perspective)); return; }
   if (e.code === 'KeyE' && !e.repeat && walking && perspective !== 'spectator') { info.pressE(); return; }
   if (e.code === 'KeyF' && !e.repeat) { setMode(!walking); return; }
+  if (e.code === 'KeyH' && !e.repeat) { toggleHelp(); return; }
+  if (e.code === 'KeyR' && !e.repeat && !walking) { goHome(); return; }
+  if (e.code === 'KeyG' && !e.repeat) { toggleFullscreen(); return; }
+  if (e.code === 'KeyM' && !e.repeat && walking) { hud.set('minimap', !hud.settings.minimap); return; }
   if (e.code === 'KeyL' && !e.repeat && walking) { toggleFlashlight(); return; }
   if (walking) {
     keys.add(e.code);
@@ -251,16 +301,64 @@ window.addEventListener('keydown', (e) => {
   }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
+$('ui-mode')?.addEventListener('click', (e) => { setMode(!walking); e.currentTarget.blur(); });
 window.addEventListener('blur', () => keys.clear());
 
+function goHome() {
+  if (walking) return;
+  camera.position.copy(homeView.pos);
+  orbit.target.copy(homeView.target);
+  orbit.update();
+  needsRender = true;
+}
+$('ui-btn-home').addEventListener('click', (e) => { goHome(); e.currentTarget.blur(); });
+const fullBtn = $('ui-btn-full');
+function toggleFullscreen() {
+  if (!document.fullscreenEnabled) return;
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {});
+}
+if (document.fullscreenEnabled) {
+  fullBtn.hidden = false;
+  fullBtn.addEventListener('click', () => { toggleFullscreen(); fullBtn.blur(); });
+  document.addEventListener('fullscreenchange', () => { fullBtn.setAttribute('aria-pressed', String(!!document.fullscreenElement)); needsRender = true; });
+}
+// the room the visitor is in (the body in first and third person, the camera for the spectator), shown top right
+const minimap = createMinimap($('app'));
+let roomShown = null;
+function updateRoom() {
+  const mapAt = perspective === 'spectator' ? camera.position : player.position;
+  euler.setFromQuaternion(camera.quaternion, 'YXZ');
+  minimap.update(mapAt.x, mapAt.z, euler.y, walking && hud.settings.minimap !== false);
+  const at = perspective === 'spectator' ? camera.position : player.position;
+  const room = roomAt(at.x, at.z);
+  if (room === roomShown) return;
+  roomShown = room;
+  const chip = $('ui-room');
+  chip.hidden = !room;
+  if (!room) return;
+  chip.textContent = '';
+  const small = document.createElement('small'); small.textContent = 'Kamu di';
+  chip.append(small, room);
+  chip.style.setProperty('--ui-room-top', `${$('hud').getBoundingClientRect().bottom - app.getBoundingClientRect().top + 8}px`);
+  chip.style.animation = 'none'; void chip.offsetWidth; chip.style.animation = '';   // play the fade-in again
+}
+// "click to start walking" until the mouse is captured (a touch screen has no capture)
+function updateStartHint() {
+  const show = walking && !touch.enabled && !pointer.isLocked && !hud.settingsOpen && !info.isOpen();
+  const el = $('ui-start');
+  if (el.hidden === show) el.hidden = !show;
+}
 const euler = new Euler(0, 0, 0, 'YXZ');
 const prevFeet = { x: 0, y: 0, z: 0 };
 function updateWalk(dt) {
   euler.setFromQuaternion(camera.quaternion, 'YXZ');
   const yaw = euler.y, pitch = euler.x;
-  const live = pointer.isLocked;                 // keys only count while the mouse is captured
+  const live = pointer.isLocked || touch.enabled;   // keys only count while the mouse is captured (a touch screen has no keys: its own controls)
   const key = (...codes) => (live && codes.some((c) => keys.has(c)) ? 1 : 0);
-  const fwd = key('KeyW') - key('KeyS'), right = key('KeyD') - key('KeyA'), run = key('ShiftLeft', 'ShiftRight') === 1;
+  const ts = touch.state;
+  if (touch.enabled && (ts.x || ts.y) && info.cardOpen()) info.close();   // the card is a sheet over the stick: moving away closes it
+  const fwd = Math.max(-1, Math.min(1, key('KeyW') - key('KeyS') + ts.y)), right = Math.max(-1, Math.min(1, key('KeyD') - key('KeyA') + ts.x));
+  const run = key('ShiftLeft', 'ShiftRight') === 1 || (touch.enabled && touch.running);
   const drive = perspective !== 'spectator' && !DEBUG.pose;   // the spectator leaves the character where it is
   const input = { forward: drive ? fwd : 0, right: drive ? right : 0, jump: gait.fireJump, run, yaw };
   prevFeet.x = player.position.x; prevFeet.y = player.position.y; prevFeet.z = player.position.z;
@@ -280,7 +378,7 @@ function updateWalk(dt) {
   } else {
     stepGait(gait, {
       dx: p.x - prevFeet.x, dz: p.z - prevFeet.z, y: p.y, vy: player.velocity.y, onGround: player.onGround,
-      wantJump: drive && key('Space') === 1, face,
+      wantJump: drive && (key('Space') === 1 || ts.jump), face,
     }, dt);
   }
   const lift = DEBUG.pose?.kind === 'jump' ? Math.max(0, 6.5 * DEBUG.pose.x - 11 * DEBUG.pose.x ** 2) : 0;   // ?pose=jump: show it in the air
@@ -295,7 +393,7 @@ function updateWalk(dt) {
   } else {
     flyPos = stepSpectator(flyPos, {
       forward: fwd, right, fast: run,
-      up: key('Space', 'KeyE') - key('KeyQ', 'ControlLeft', 'ControlRight'),
+      up: Math.max(key('Space', 'KeyE'), ts.jump ? 1 : 0) - key('KeyQ', 'ControlLeft', 'ControlRight'),
     }, yaw, pitch, dt);
     camera.position.set(flyPos.x, flyPos.y, flyPos.z);
   }
@@ -337,6 +435,8 @@ function showAuto({ step, avg }) {
     checkEl.appendChild(el);
   }
   el.textContent = `Auto: ${step} (frames took ${avg.toFixed(0)} ms on average)`;
+  const said = { 'lamp pool (4 lights near you)': 'cahaya lampu disederhanakan', 'lamp shadows off': 'bayangan lampu dimatikan', 'resolution 1x': 'resolusi diturunkan', 'resolution 0.75x': 'resolusi diturunkan lagi' }[step];
+  toast(`Gambar tersendat, jadi ${said ?? 'kualitas diturunkan'} otomatis. Atur di Pengaturan › Kualitas.`);
   governor.reset();
 }
 function params0() { return new URLSearchParams(location.search); }
@@ -383,7 +483,17 @@ function applySettings(s, key) {
 const info = createInfo({
   camera, canvas: renderer.domElement, scene, host: app, panelEl: koleksiEl,
   getMode: () => (walking ? perspective : 'orbit'),
-  isLocked: () => pointer.isLocked,
+  isLocked: () => pointer.isLocked || (touch.enabled && walking),
+  isTouch: () => touch.enabled,
+  getObstacles: () => {   // the visitor bar, the help pill and the room chip: pins do not show under them
+    const o = app.getBoundingClientRect(), out = [];
+    for (const el of [$('hud'), modeInfo.classList.contains('is-faded') ? null : modeInfo, $('ui-room')]) {
+      if (!el || el.hidden || getComputedStyle(el).display === 'none') continue;
+      const r = el.getBoundingClientRect();
+      out.push({ x0: r.left - o.left - 6, y0: r.top - o.top - 6, x1: r.right - o.left + 6, y1: r.bottom - o.top + 6 });
+    }
+    return out;
+  },
   // third person: the reach is measured from the character's head, which is some way in front of the camera
   getReach: () => INFO_REACH + (perspective === 'tpp' && tpp.pivot ? camera.position.distanceTo(tpp.pivot) : 0),
   isBlocked: (a, b) => blocked(a, b),
@@ -392,14 +502,18 @@ const info = createInfo({
 info.setTopInset(() => $('hud').getBoundingClientRect().bottom - app.getBoundingClientRect().top);
 const hud = createHud({ params: new URLSearchParams(location.search), onApply: applySettings, getInfo: () => info });
 hud.setMode('orbit');
+showHelp((touch.enabled ? MODE_TEXT_TOUCH : MODE_TEXT).orbit);   // the first help line fades like the others
 window.__ui = { info, hud };   // for the console and the screenshot scripts
 
+const loading = createLoading();
 async function load() {
   const t0 = performance.now();
   let asm;
+  loading.set(0.02, 'Mengunduh model…');
   try {
-    asm = await assemble();
+    asm = await assemble((f) => loading.set(0.02 + 0.5 * f, 'Mengunduh model…'));
   } catch (e) {
+    loading.done();
     checkEl.textContent = '';
     const d = document.createElement('div');
     d.className = 'err';
@@ -409,6 +523,7 @@ async function load() {
     return;
   }
   const tModels = performance.now() - t0;
+  loading.set(0.55, 'Merakit rumah…');
   await env.ready;   // the sky light probe's coefficients (read back from the GPU) are in before the first frame
   // Blended (alpha BLEND) surfaces, such as the soft ground shadow decal under the house, cast no shadow: the
   // shadow map would treat them as solid. (Alpha-tested cut-outs still do, their holes are honoured.)
@@ -421,6 +536,7 @@ async function load() {
   roofs = asm.instanceGroups.filter((g) => g.name.startsWith('atap')).map((group) => ({ group, box: new Box3().setFromObject(group) }))
     .filter((r) => !r.box.isEmpty());
   blocked = (a, b) => colliderBlocked(a, b) || roofBlocked(a, b);
+  loading.set(0.62, 'Menata ruangan…');
   koleksiData = await loadKoleksi(import.meta.env.BASE_URL);
   koleksiTargets = [...makeTargets(asm.instances, asm.parts, koleksiData), ...asm.decor.filter((t) => koleksiData.items?.[t.key])];   // pieces on display + the mandau and hudoq above the doors
   lampLights = createLampLights(scene, asm.lamps, orbit.target);
@@ -458,11 +574,13 @@ async function load() {
   const prep = document.createElement('div');
   prep.className = 'dim'; prep.textContent = 'Preparing lights and shaders...';
   checkEl.appendChild(prep);
+  loading.set(0.72, 'Menyiapkan cahaya dan bayangan…');
   const t1 = performance.now();
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('shader precompile failed', e); }
   // One hidden warm-up frame with frustum culling off: every mesh and texture is uploaded to the GPU and every static
   // shadow map (the sun's and each lamp's six faces) is drawn NOW, behind the "Preparing" line, not when the visitor
   // first turns towards a room or steps into the tilong in first person.
+  loading.set(0.9, 'Hampir siap…');
   await new Promise((r) => requestAnimationFrame(r));   // let the HUD line paint first
   const culled = [];
   scene.traverse((o) => { if (o.isMesh) { culled.push([o, o.frustumCulled]); o.frustumCulled = false; } });
@@ -477,6 +595,7 @@ async function load() {
   prep.remove();
   ready = true;
   needsRender = true;
+  loading.done();
   if (DEBUG.walk) {
     perspective = DEBUG.walk; setMode(true);
     for (let i = 0; i < 2; i++) updateLamps(lampLights, lampFocus(), 10, true);   // start walking: the lamp pool is at the visitor at once, no fade
@@ -558,6 +677,7 @@ const camAt = vec(params.get('cam')), lookAt = vec(params.get('look'));
 if (camAt?.length === 3) camera.position.set(...camAt);
 if (lookAt?.length === 3) orbit.target.set(...lookAt);
 orbit.update();
+const homeView = { pos: camera.position.clone(), target: orbit.target.clone() };   // "Pandangan awal" goes back to this
 // ?bench=N renders N frames back to back after loading and shows the average cost per frame in the HUD
 // (for comparing settings: software rendering in a headless browser is dominated by pixel work,
 // which is exactly what the lights and shadows add).
@@ -675,7 +795,7 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
   let draw = needsRender;
-  if (walking) { updateWalk(dt); draw = true; }
+  if (walking) { updateWalk(dt); updateRoom(); updateStartHint(); draw = true; }
   else if (orbit.update()) draw = true;
   if (lampLights.length && updateLamps(lampLights, lampFocus(), dt)) draw = true;   // the light pool follows the visitor (fades are drawn too)
   if (!draw) return;

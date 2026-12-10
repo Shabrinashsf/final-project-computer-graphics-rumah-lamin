@@ -11,6 +11,7 @@ export const SCHEMA = {
   quality: { type: 'enum', values: ['auto', 'high', 'low'], default: 'auto' },
   lampShadows: { type: 'bool', default: true },
   fov: { type: 'number', min: 60, max: 90, step: 1, default: 60 },
+  minimap: { type: 'bool', default: true },                                  // the floor plan while walking
   // Info
   info: { type: 'bool', default: true },                                     // the bar's Info toggle: markers, highlight, cards
   markers: { type: 'enum', values: ['always', 'near', 'off'], default: 'always' },
