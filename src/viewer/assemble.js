@@ -36,8 +36,8 @@ function analyse(inst) {
 
 export async function assemble(onProgress = () => {}) {
   const loader = new GLTFLoader();
-  // the area models are Draco-compressed with WebP textures (tools/lib/glb-compress.mjs); the decoder is in public/draco/
-  const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
+  // the area models are Draco-compressed with WebP textures (tools/lib/glb-compress.mjs); the decoder is in public/data/draco/
+  const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}data/draco/`);
   loader.setDRACOLoader(draco);
   loader.setMeshoptDecoder(MeshoptDecoder);   // (older builds of the roof were meshopt-compressed)
   const loadErrors = [];

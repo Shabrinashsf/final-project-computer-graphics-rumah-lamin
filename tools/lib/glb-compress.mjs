@@ -4,7 +4,7 @@
 //   - geometry: Draco (KHR_draco_mesh_compression), positions quantized to 16 bit, normals 10, UVs 12
 //   - textures: re-encoded as WebP (EXT_texture_webp), through Pillow
 // The viewer decodes both while loading (src/viewer/assemble.js: DRACOLoader with the decoder in
-// public/draco/, GLTFLoader reads WebP itself). The part files in parts/ stay uncompressed: the merge
+// public/data/draco/, GLTFLoader reads WebP itself). The part files in parts/ stay uncompressed: the merge
 // (glb-merge.mjs) cannot read compressed input. Never edit public/model by hand: npm run build:models
 // writes it again.
 import fs from 'node:fs';
