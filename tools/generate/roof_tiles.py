@@ -636,15 +636,6 @@ def main():
         # Do not retain the very large Python float/index lists for completed components.
         del meshes
 
-    # Standalone reusable module using the exact same bevelled solid construction.
-    sample=Mesh('sirap_modul_3d',0)
-    sample_poly=tile_polygon(0.0,0.0)
-    append_solid_polygon(sample,sample_poly,(0,0,0),(1,0,0),(0,1,0),(0,0,1),
-                         0.0,TILE_THICKNESS,(0.0,0.0),True)
-    sample_path=RESOURCE/'sirap_modul_3d.glb'
-    write_glb(sample_path,[('sirap_modul_3d',sample,0)],
-              [{'name':'sirap_modul_3d','meshes':['sirap_modul_3d']}])
-    del sample
 
     total_tiles=sum(component_tiles.values())
     max_row_overlap=max((s['same_course_overlap_m2'] for s in slope_validation),default=0.0)
@@ -656,7 +647,6 @@ def main():
         '## Generation summary',
         f'- Total generated 3D shingle solids: {total_tiles:,}.',
         f'- Source part sizes: {json.dumps(component_sizes, sort_keys=True)}.',
-        f'- Standalone shingle module: `{sample_path.relative_to(ROOT)}` ({sample_path.stat().st_size:,} bytes).',
         '- Each source component is exported and released before the next component is generated to limit memory use.',
         f'- Tile dimensions: {TILE_W:.3f} × {TILE_L:.3f} m nominal; scallop {SCALLOP_DEPTH:.3f} m; thickness {TILE_THICKNESS*1000:.1f} mm.',
         f'- Course pitch along slope: {ROW_STEP:.3f} m nominal; column pitch: {COLUMN_PITCH:.3f} m; horizontal stagger: {ROW_STAGGER:.4f} m.',
