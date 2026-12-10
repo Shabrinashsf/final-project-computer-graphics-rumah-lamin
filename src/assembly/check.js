@@ -1,9 +1,10 @@
-// Assembly verification. Pure: shared by the browser viewer and the Node checker.
+// PEMERIKSAAN PERAKITAN: apakah semua bagian menapak di tanah atau di bagian lain, dan tidak ada yang bertumpuk.
+// Murni: dipakai bersama oleh viewer di browser dan `npm run check` di Node.
 //
-// input.instances: [{ id, component, matrix }]               (from solveAssembly)
-// input.parts[component]: { anchors: {name: Matrix4}, meshes: [{ name, matrix, min, max }] }
-//   mesh.matrix is component-local; min/max are the mesh's own POSITION bounds.
-// manifest.allowOverlap: [['idPatternA', 'idPatternB'], ...]  ('*' wildcard allowed)
+// input.instances: [{ id, component, matrix }]               (dari solveAssembly)
+// input.parts[komponen]: { anchors: {nama: Matrix4}, meshes: [{ name, matrix, min, max }] }
+//   mesh.matrix lokal komponen; min/max = batas POSITION mesh itu sendiri.
+// manifest.allowOverlap: [['polaIdA', 'polaIdB'], ...]  (boleh memakai '*')
 import { Box3, Vector3 } from 'three';
 
 export const TOLERANCE = 0.01; // metres

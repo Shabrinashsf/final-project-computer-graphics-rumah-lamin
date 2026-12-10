@@ -16,6 +16,21 @@ Shift to run, Space to jump, **L** or the Flashlight button for a flashlight to 
 and look for gaps in the structure). The panel toggles placeholders, colliders and anchors and
 shows the assembly check.
 
+While walking, **V** (or the FPP / TPP / Spectator buttons) switches the perspective:
+
+| Perspective | View | Keys |
+| --- | --- | --- |
+| FPP (first person) | the walker's eyes, with a small head bob in step with the gait | WASD, Shift run, Space jump, L flashlight, E info |
+| TPP (third person) | behind and above the right shoulder; the mouse orbits the camera around the character, which turns towards where it walks; the camera moves in front of walls and roofs | same as FPP |
+| Spectator | a free camera without collision; the character stays where it was | WASD fly, Space / E up, Q / Ctrl down, Shift faster |
+
+The character (`src/walk/character.js`) is a 1.72 m man made of spheres and capsules on a joint
+hierarchy, animated procedurally by `src/walk/gait.js` (walk, run, idle, jump and landing; the feet
+stay planted because the steps follow the distance actually travelled). Debug URL options for
+screenshots: `?walk=fpp|tpp|spectator`, `?at=x,y,z`, `?view=yaw,pitch` (degrees),
+`?pose=idle|walk,<phase>|run,<phase>|jump,<s>|fall,<s>|land,<s>|crouch,<s>`, `?face=deg`, `?fly=x,y,z`
+(documented in `src/viewer/url-options.js`).
+
 ## Scripts
 
 | Command | What it does |
@@ -44,6 +59,12 @@ they are stale.
 The rules every part must follow (units, axes, anchor names, dimensions) are in
 [docs/contract.md](docs/contract.md).
 
+## Where is the code?
+
+**[docs/peta-kode.md](docs/peta-kode.md)** (in Indonesian) maps every graphics concept (camera, lights, shadows,
+tone mapping, instancing, collision, animation, ...) and every asset to the file that implements it, and lists
+which file to change for common edits.
+
 ## Folder structure
 
 ```
@@ -60,15 +81,15 @@ resource/
   eksterior.glb            exterior model the current parts were taken from
   original/                first-iteration blockout models (old layout, reference only)
 src/
-  main.js, style.css       viewer entry
+  main.js, state.js, style.css  entry point (wiring, key map, render loop) and shared flags
+  viewer/                  stage (renderer, camera, lights), loader, assemble, lamps, environment, quality, options
+  walk/                    walk mode: walk-mode.js (glue), collision, gait, character, camera-rig, flashlight
   assembly/                manifest, anchor solver, assembly check (shared with Node)
-  viewer/                  loading, debug helpers, hotspots, check report
-  walk/                    first-person walking physics
+  ui/                      HTML interface over the 3D view: info cards, HUD, settings, mini-map, touch
 tests/                     node:test suites
 tools/
   generate/                part generators (eksterior, interior, placeholders)
   lib/                     GLB writer/reader/merge and geometry helpers
-  legacy/                  generator of the first layout (reference only)
   build-models.mjs         parts -> public/model/<area>.glb
   check.mjs                assembly check CLI
 ```

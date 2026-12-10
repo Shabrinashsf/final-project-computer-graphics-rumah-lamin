@@ -1,6 +1,171 @@
 {
   "area": "interior",
   "hotspots": [
-    { "id": "ruang-bersama", "title": "Ruang bersama", "description": "Contoh hotspot. Ganti dengan penjelasan ruang bersama.", "position": [0, 3.2, -5] }
+    {
+      "id": "dalam-amin",
+      "title": "Dalam amin",
+      "description": "Dalam amin (dalem amin) adalah ruang keluarga: tempat satu keluarga besar yang terikat hubungan darah dan perkawinan berkumpul dan menerima tamu. Sifatnya semiprivat, lebih tertutup daripada usei. Di rumah ini ruang tengah itu juga tempat benda-benda berharga dipajang, dari tengkorak berukir dan perlengkapan tato sampai mandau, perisai, dan topeng hudoq di dinding.",
+      "position": [
+        0,
+        3.2,
+        -5
+      ],
+      "fakta": [
+        {
+          "label": "Ukuran",
+          "isi": "14 × 10 m"
+        },
+        {
+          "label": "Letak",
+          "isi": "Di balik dinding depan, di antara dua tilong"
+        },
+        {
+          "label": "Zona",
+          "isi": "Semiprivat: dipakai satu keluarga untuk berkumpul dan bertamu"
+        },
+        {
+          "label": "Sinong",
+          "isi": "Tempat di sisi amin untuk menyimpan senjata, gong tradisional, perisai, dan penghargaan dari orang lain"
+        },
+        {
+          "label": "Isi di rumah ini",
+          "isi": "Meja pajang dengan tengkorak berukir, ambinan, dan perlengkapan tato; di dinding ada perisai, mandau, dan topeng hudoq"
+        }
+      ],
+      "fungsi": "Ruang keluarga untuk berkumpul dan bertamu, sekaligus tempat menyimpan benda-benda berharga keluarga.",
+      "sumber": [
+        {
+          "judul": "Tipologi Ruang dalam Rumah Lamin Berdasarkan Sistem … (jurnal arsitektur, jurnal.ubl.ac.id)",
+          "url": "https://jurnal.ubl.ac.id/index.php/ja/article/download/1634/1881"
+        },
+        {
+          "judul": "Sedyawati, E. dkk. (1995). Konsep Tata Ruang Suku Bangsa Dayak Kenyah di Kalimantan Timur. Direktorat Jenderal Kebudayaan (dirujuk oleh artikel di atas)"
+        }
+      ]
+    },
+    {
+      "id": "tilong-kiri",
+      "title": "Tilong (sisi kiri)",
+      "description": "Tilong (tilung) adalah bilik tidur berdipan. Bilik ini terbuka ke arah dalem amin dan tertutup di bagian samping. Dalam amin tradisional biasanya punya dua sampai tiga tilong: untuk orang tua, anak laki-laki, anak perempuan, dan satu bilik khusus bagi pengantin baru. Di rumah ini tilong ada di sisi kiri dalam amin, berisi ranjang, lemari, peti, dan bangku.",
+      "position": [
+        -11,
+        3.2,
+        -5
+      ],
+      "fakta": [
+        {
+          "label": "Ukuran",
+          "isi": "8 × 10 m"
+        },
+        {
+          "label": "Letak",
+          "isi": "Di sisi kiri dalam amin"
+        },
+        {
+          "label": "Zona",
+          "isi": "Privat"
+        },
+        {
+          "label": "Penghuni",
+          "isi": "Orang tua (dekat sinong), anak laki-laki (demanai), anak perempuan (dekiit), dan pengantin baru (tilung lepoq pakiban)"
+        },
+        {
+          "label": "Isi di rumah ini",
+          "isi": "Ranjang, lemari, peti, dan bangku"
+        }
+      ],
+      "fungsi": "Tempat tidur dan beristirahat. Zona privat bagian dari dalem amin.",
+      "sumber": [
+        {
+          "judul": "Tipologi Ruang dalam Rumah Lamin Berdasarkan Sistem … (jurnal arsitektur, jurnal.ubl.ac.id)",
+          "url": "https://jurnal.ubl.ac.id/index.php/ja/article/download/1634/1881"
+        },
+        {
+          "judul": "Sedyawati, E. dkk. (1995). Konsep Tata Ruang Suku Bangsa Dayak Kenyah di Kalimantan Timur. Direktorat Jenderal Kebudayaan (dirujuk oleh artikel di atas)"
+        }
+      ]
+    },
+    {
+      "id": "tilong-kanan",
+      "title": "Tilong (sisi kanan)",
+      "description": "Tilong (tilung) adalah bilik tidur berdipan. Bilik ini terbuka ke arah dalem amin dan tertutup di bagian samping. Dalam amin tradisional biasanya punya dua sampai tiga tilong: untuk orang tua, anak laki-laki, anak perempuan, dan satu bilik khusus bagi pengantin baru. Di rumah ini tilong ada di sisi kanan dalam amin, berisi ranjang, lemari, peti, dan bangku.",
+      "position": [
+        11,
+        3.2,
+        -5
+      ],
+      "fakta": [
+        {
+          "label": "Ukuran",
+          "isi": "8 × 10 m"
+        },
+        {
+          "label": "Letak",
+          "isi": "Di sisi kanan dalam amin"
+        },
+        {
+          "label": "Zona",
+          "isi": "Privat"
+        },
+        {
+          "label": "Penghuni",
+          "isi": "Orang tua (dekat sinong), anak laki-laki (demanai), anak perempuan (dekiit), dan pengantin baru (tilung lepoq pakiban)"
+        },
+        {
+          "label": "Isi di rumah ini",
+          "isi": "Ranjang, lemari, peti, dan bangku"
+        }
+      ],
+      "fungsi": "Tempat tidur dan beristirahat. Zona privat bagian dari dalem amin.",
+      "sumber": [
+        {
+          "judul": "Tipologi Ruang dalam Rumah Lamin Berdasarkan Sistem … (jurnal arsitektur, jurnal.ubl.ac.id)",
+          "url": "https://jurnal.ubl.ac.id/index.php/ja/article/download/1634/1881"
+        },
+        {
+          "judul": "Sedyawati, E. dkk. (1995). Konsep Tata Ruang Suku Bangsa Dayak Kenyah di Kalimantan Timur. Direktorat Jenderal Kebudayaan (dirujuk oleh artikel di atas)"
+        }
+      ]
+    },
+    {
+      "id": "atang",
+      "title": "Atang",
+      "description": "Atang adalah dapur sekaligus ruang penyimpan bahan makanan, di bagian belakang rumah. Zonanya servis, terpisah dari ruang tinggal. Menurut sumber lain, lamin lazimnya memakai satu dapur bersama sehingga makan pun bersama-sama, dan letaknya di belakang dengan struktur terpisah dari dalem amin untuk mengurangi bahaya api menjalar.",
+      "position": [
+        0,
+        3.2,
+        -12.5
+      ],
+      "fakta": [
+        {
+          "label": "Ukuran",
+          "isi": "sekitar 5 × 5 m"
+        },
+        {
+          "label": "Letak",
+          "isi": "Di belakang rumah, di balik dinding belakang dalam amin"
+        },
+        {
+          "label": "Zona",
+          "isi": "Servis"
+        },
+        {
+          "label": "Isi di rumah ini",
+          "isi": "Dapur bersama; perabotnya sedang disiapkan"
+        }
+      ],
+      "fungsi": "Memasak dan menyimpan bahan makanan.",
+      "sumber": [
+        {
+          "judul": "Tipologi Ruang dalam Rumah Lamin Berdasarkan Sistem … (jurnal arsitektur, jurnal.ubl.ac.id)",
+          "url": "https://jurnal.ubl.ac.id/index.php/ja/article/download/1634/1881"
+        },
+        {
+          "judul": "Kusumaningrum, T. A. (2018). Jelajah Arsitektur Lamin Suku Dayak Kenyah. Badan Bahasa (dirujuk oleh artikel di atas dan lewat hasil pencarian; buku belum dibaca langsung)",
+          "url": "https://badanbahasa.kemendikdasmen.go.id/resource/doc/files/Jelajah_Arsitektur_Lamin_Dayak_Kenyah-Agustin-Final_0.pdf"
+        }
+      ],
+      "draft": true
+    }
   ]
 }

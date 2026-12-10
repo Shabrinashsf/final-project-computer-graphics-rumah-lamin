@@ -1,7 +1,8 @@
-// Pure first-person physics. No DOM, no rendering. Unit-testable in Node.
-// state: { position: Vector3 (feet), velocity: Vector3, onGround: boolean }
-// input: { forward, right, jump, run, yaw }   forward/right in [-1, 1]
-// colliders: Box3[] (world AABBs; only .min/.max are used)
+// FISIKA PEMAIN (orang pertama): murni, tanpa DOM dan tanpa render, bisa diuji di Node.
+//   Konsep   Tabrakan lingkaran-lawan-kotak (AABB) pada bidang XZ, gravitasi dan lompat, naik undakan.
+//   state    { position: Vector3 (kaki), velocity: Vector3, onGround: boolean }
+//   input    { forward, right, jump, run, yaw }   forward/right dalam [-1, 1]
+//   collider Box3[] (AABB dunia; hanya .min/.max dibaca) dari mesh col_* tiap bagian (assemble.js)
 import { Vector3 } from 'three';
 
 export const PLAYER = {
@@ -30,6 +31,7 @@ function footprintHits(b, cx, cz, r) {
 }
 
 // Push the circle out of an XZ rectangle. Mutates pos (x/z).
+// Tabrakan lingkaran pemain (jari-jari 0,3 m) lawan persegi denah kotak collider: didorong keluar sepanjang normal terdekat.
 function pushOut(pos, b, r) {
   const px = Math.max(b.min.x, Math.min(pos.x, b.max.x));
   const pz = Math.max(b.min.z, Math.min(pos.z, b.max.z));
@@ -51,6 +53,7 @@ function pushOut(pos, b, r) {
   }
 }
 
+// Tolak semua collider yang menghalangi: abaikan yang bisa dinaiki (undakan <= stepUp) atau yang di atas kepala.
 function resolveHorizontal(pos, colliders) {
   const { radius, stepUp, height } = PLAYER;
   for (let iter = 0; iter < 3; iter++) {
@@ -72,6 +75,8 @@ function groundHeight(pos, colliders, limitY) {
   return best;
 }
 
+// Satu langkah fisika: gerak horizontal (dipecah sub-langkah supaya tak menembus dinding tipis), lompat, gravitasi,
+// lalu mendarat di atas collider tertinggi di bawah kaki.
 export function stepPlayer(state, input, colliders, dt) {
   const pos = state.position.clone();
   const vel = state.velocity.clone();

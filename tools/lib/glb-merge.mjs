@@ -1,3 +1,6 @@
+// [RINGKASAN] Penggabung GLB: memasukkan banyak file bagian jadi satu model area. Tiap instance menjadi node tingkat atas
+// (matriks dunia dan extras-nya), sementara mesh, material, dan tekstur dipakai bersama oleh semua salinan.
+// Catatan teknis (Inggris) di bawah.
 // Merges several GLB files into one. Each instance becomes a top-level node (named by its id,
 // with a world matrix and `extras`) holding a copy of its source file's scene nodes. Meshes,
 // materials and textures of a source file are stored once and shared by all its instances.

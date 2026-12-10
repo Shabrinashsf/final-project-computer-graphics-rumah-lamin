@@ -1,573 +1,211 @@
+// TITIK MASUK APLIKASI. File ini hanya merakit modul-modul dan memegang dua hal yang melintasi semuanya:
+// peta tombol keyboard dan loop render. Semua pekerjaan lain ada di modul masing-masing (lihat docs/peta-kode.md).
+//
+//   src/viewer/stage.js        renderer, scene, kamera, matahari, langit, siang/malam
+//   src/viewer/loader.js       memuat dan merakit rumah (assemble.js), kompilasi shader, frame pemanasan
+//   src/viewer/lamps.js        cahaya lampion        src/viewer/quality.js   kualitas otomatis dan pengaturan
+//   src/viewer/options.js      saklar panel dev      src/viewer/bench.js     benchmark (?bench=N)
+//   src/walk/walk-mode.js      mode jalan: input, tabrakan, animasi karakter, kamera FPP/TPP/spectator
+//   src/ui/*                   bilah pengunjung, panel info, denah kecil, pengaturan, kontrol sentuh
+//   src/props/audio.js         audio spasial 3D Sape' & suasana hutan Borneo (Najib)
 import './style.css';
-import {
-  ACESFilmicToneMapping, AgXToneMapping, DirectionalLight, Euler, Fog, HemisphereLight, MeshDepthMaterial,
-  NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Raycaster, RGBADepthPacking, Scene, SRGBColorSpace,
-  Vector2, WebGLRenderer,
-} from 'three';
+import './ui/ui.css';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
-import { assemble } from './viewer/assemble.js';
-import { makeAnchorHelpers, makeColliderHelpers, preparePlaceholderMaterials, setHighlight } from './viewer/debug.js';
-import { runCheck } from './viewer/report.js';
-import { loadHotspots, makeHotspotMarkers, pickHotspot } from './viewer/hotspots.js';
-import { PLAYER, createPlayerState, stepPlayer } from './walk/collision.js';
-import { createFlashlight, setFlashlight } from './walk/flashlight.js';
-import { createGovernor } from './viewer/perf.js';
-import { createEnvironment } from './viewer/environment.js';
-import { LAMP, createLampLights, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
-import { loadKoleksi, makeTargets, pick as pickKoleksi, renderPanel } from './viewer/koleksi.js';
+import { createStage } from './viewer/stage.js';
+import { loadHouse } from './viewer/loader.js';
+import { createOptions } from './viewer/options.js';
+import { createQuality } from './viewer/quality.js';
+import { runBench } from './viewer/bench.js';
+import { updateLamps } from './viewer/lamps.js';
+import { house } from './viewer/house.js';
+import { CAM_AT, LOOK_AT, params } from './viewer/url-options.js';
+import { createWalkMode } from './walk/walk-mode.js';
+import { nextPerspective } from './walk/camera-rig.js';
+import { createHud, isTypingTarget } from './ui/hud.js';
+import { createLoading } from './ui/loading.js';
+import { createHints } from './ui/hints.js';
+import { createRoomStatus } from './ui/room-status.js';
+import { bindToolbar, toggleFullscreen } from './ui/toolbar.js';
+import { createInfo } from './ui/info.js';
 import { createAudioSystem } from './props/audio.js';
+import { state, redraw } from './state.js';
 
 const app = document.getElementById('app');
 const $ = (id) => document.getElementById(id);
 
-// High-DPI screens are capped at 1.5x: 2x is 78 % more pixels for hardly any visible gain. 'high-performance'
-// asks laptops with two GPUs for the discrete one.
-const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.outputColorSpace = SRGBColorSpace;
-// AgX: wood stays brown (ACES pushed it to orange), the sky and white ornaments roll off softly. ?tm=aces|neutral
-// switches the curve for comparison (set before any shader compiles: it is part of every program).
-const TM = { aces: ACESFilmicToneMapping, agx: AgXToneMapping, neutral: NeutralToneMapping };
-renderer.toneMapping = TM[new URLSearchParams(location.search).get('tm')] ?? AgXToneMapping;
-renderer.toneMappingExposure = 1.0;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = PCFShadowMap;
-app.prepend(renderer.domElement);
+// ---------------------------------------------------------------- dunia 3D dan kamera orbit
+const stage = createStage(app);
+const { renderer, camera } = stage;
 
-const scene = new Scene();
-scene.fog = new Fog(0x87ceeb, 60, 380);   // colour: the sky's horizon haze (environment.js); ends before the far plane
-
-const camera = new PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.05, 400);
-camera.position.set(28, 14, 32);
-scene.add(camera); // so lights attached to the camera (flashlight) are part of the scene
-
-// Spatial 3D audio (Sape' PositionalAudio + Borneo ambient)
+// Audio spasial 3D (Sape' PositionalAudio + ambient hutan Kalimantan) & layar pembuka
 const audio = createAudioSystem(camera);
 const btnAudio = $('btn-audio');
-const btnMute = $('btn-mute');
-const audioVol = $('audio-vol');
-audio.setOnChange(({ playing, muted, volume }) => {
-  btnAudio.textContent = playing ? 'Audio: Pause' : 'Audio: Play';
-  btnMute.textContent = muted ? 'Unmute' : 'Mute';
-  audioVol.value = muted ? 0 : volume;
+const btnAudioLabel = $('btn-audio-label');
+audio.setOnChange(({ playing, muted }) => {
+  const active = playing && !muted;
+  btnAudio?.setAttribute('aria-pressed', String(active));
+  if (btnAudioLabel) btnAudioLabel.textContent = active ? 'Audio: On' : 'Audio';
 });
-btnAudio.addEventListener('click', () => { audio.togglePlay(); btnAudio.blur(); });
-btnMute.addEventListener('click', () => { audio.toggleMute(); btnMute.blur(); });
-audioVol.addEventListener('input', (e) => audio.setVolume(e.target.value));
+btnAudio?.addEventListener('click', () => { audio.togglePlay(); btnAudio.blur(); });
 
-// Splash screen (title + controls guide; unlocks Web Audio API on click)
 const splashEl = $('splash');
 const btnStart = $('btn-start');
-if (params0().has('bench') || params0().get('splash') === '0') {
+if (splashEl && (params.has('bench') || params.get('splash') === '0' || params.has('walk') || params.has('koleksi') || params.has('info'))) {
   splashEl.hidden = true;
 }
-btnStart.addEventListener('click', () => {
-  splashEl.hidden = true;
+btnStart?.addEventListener('click', () => {
+  if (splashEl) splashEl.hidden = true;
   audio.start();
   btnStart.blur();
 });
 
-const hemi = new HemisphereLight(0xcfe8ff, 0x6b5b45, 1.0);
-scene.add(hemi);
-const sun = new DirectionalLight(0xfff1d6, 2.6);
-sun.position.set(25, 40, 30);
-sun.target.position.set(0, 2, -3);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);   // 3 cm per texel over the 64 m x 48 m the house covers; 4096 would be 64 MB of video memory
-Object.assign(sun.shadow.camera, { left: -32, right: 32, top: 24, bottom: -24, near: 1, far: 120 });
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.03;
-sun.shadow.autoUpdate = false; // the house is static: render the sun's shadow map only when something changes
-scene.add(sun, sun.target);
-// sky background, environment light (from that sky) and the far ground, all prepared once before any shader compiles
-const env = createEnvironment(renderer, scene, {
-  sunDirection: sun.position.clone().sub(sun.target.position),
-  onLoad: () => { needsRender = true; },
-});
-
-// Day / night. At night the sky goes dark, the sun becomes a dim blue moon and the lanterns carry the light.
-// env: intensity of the sky light probe (environment.js); the hemisphere light is lowered by day so the
-// two together give about the old ambient level (the kolong and the interior must not wash out).
-const SKY = {
-  day: { hemi: 0.55, env: 1.0, sun: 2.6, sunColor: 0xfff1d6, exposure: 1.25 },
-  night: { hemi: 0.18, env: 0.05, sun: 0.35, sunColor: 0x9fb6ff, exposure: 1.3 },
-};
-function setNight(on) {
-  const s = on ? SKY.night : SKY.day;
-  env.setNight(on, { environmentIntensity: s.env });
-  hemi.intensity = s.hemi;
-  sun.intensity = s.sun;
-  sun.color.set(s.sunColor);
-  renderer.toneMappingExposure = s.exposure;
-}
-
+// Mode orbit (bawaan): kamera mengitari titik target; bisa diseret, di-zoom, dan tidak boleh turun ke bawah tanah.
 const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.target.set(0, 3, -3);
 orbit.enableDamping = true;
 orbit.maxPolarAngle = Math.PI * 0.495;
+if (CAM_AT) camera.position.set(...CAM_AT);     // ?cam=x,y,z&look=x,y,z
+if (LOOK_AT) orbit.target.set(...LOOK_AT);
 orbit.update();
+const homeView = { pos: camera.position.clone(), target: orbit.target.clone() };   // tombol "Pandangan awal" kembali ke sini
 
-// ---------------------------------------------------------------- walk mode
-const pointer = new PointerLockControls(camera, renderer.domElement);
-let walking = false;
-let player = createPlayerState();
-const keys = new Set();
-let colliders = [];
-let savedOrbit = null;
-const modeInfo = $('mode-info');
-const crosshair = $('crosshair');
+// ---------------------------------------------------------------- modul antarmuka dan mode jalan
+const ui = {};   // diisi di bawah (panel info dibuat setelah mode jalan, tetapi mode jalan memakainya)
+const hints = createHints({ modeInfo: $('mode-info'), helpBtn: $('ui-btn-help'), toastEl: $('ui-toast'), isTouch: () => walk.touch.enabled });
+const options = createOptions({ stage, orbit });
 
-// Flashlight (walk mode only): L or the HUD button toggles it.
-const flashlight = createFlashlight(camera);
-const flashBtn = $('btn-flashlight');
-function toggleFlashlight(on = !flashlight.visible) {
-  setFlashlight(flashlight, walking && on);
-  flashBtn.textContent = `Flashlight: ${flashlight.visible ? 'on' : 'off'} (L)`;
-  flashBtn.setAttribute('aria-pressed', String(flashlight.visible));
-}
-flashBtn.addEventListener('click', () => {
-  toggleFlashlight();
-  flashBtn.blur(); // keep F / L / Space going to the page
+const walk = createWalkMode({
+  stage, orbit, ui,
+  hooks: {
+    onMode(walking) {   // masuk atau keluar mode jalan
+      quality.governor.reset();
+      $('ui-btn-home').hidden = walking;
+      if (!walking) roomStatus.reset();
+    },
+    onPerspective(mode) {   // sudut pandang berganti (atau kembali ke 'orbit')
+      hints.showModeHelp(mode);
+      hud.setMode(mode);
+      info.modeChanged();
+    },
+  },
 });
+const quality = createQuality({ stage, options, walk, hints });
 
-function setMode(walk) {
-  walking = walk;
-  needsRender = true;
-  governor?.reset();
-  if (walk) {
-    savedOrbit = { pos: camera.position.clone(), target: orbit.target.clone() };
-    orbit.enabled = false;
-    player = createPlayerState();
-    camera.rotation.set(0, 0, 0, 'YXZ'); // facing -Z
-    camera.position.set(player.position.x, player.position.y + PLAYER.eye, player.position.z);
-    modeInfo.textContent = 'Walk (F: orbit) — click to look, WASD, Shift run, Space jump, L flashlight, E info';
-  } else {
-    if (pointer.isLocked) pointer.unlock();
-    keys.clear();
-    if (savedOrbit) {
-      camera.position.copy(savedOrbit.pos);
-      orbit.target.copy(savedOrbit.target);
+// ---- Info: hotspot dan benda pamer sebagai satu daftar, dengan penanda, sorotan, kartu, dan panel lengkap (ui/info.js).
+const INFO_REACH = 3.5;   // m, seberapa dekat pengunjung harus berdiri untuk membaca sebuah benda
+const koleksiEl = $('koleksi');
+const info = createInfo({
+  camera, canvas: renderer.domElement, scene: stage.scene, host: app, panelEl: koleksiEl,
+  getMode: () => (state.walking ? state.perspective : 'orbit'),
+  isLocked: () => walk.pointer.isLocked || (walk.touch.enabled && state.walking),
+  isTouch: () => walk.touch.enabled,
+  getObstacles: () => {   // bilah pengunjung, teks bantuan, dan chip ruangan: penanda tidak tampil di bawahnya
+    const o = app.getBoundingClientRect(), out = [];
+    for (const el of [$('hud'), hints.isShown() ? $('mode-info') : null, $('ui-room')]) {
+      if (!el || el.hidden || getComputedStyle(el).display === 'none') continue;
+      const r = el.getBoundingClientRect();
+      out.push({ x0: r.left - o.left - 6, y0: r.top - o.top - 6, x1: r.right - o.left + 6, y1: r.bottom - o.top + 6 });
     }
-    orbit.enabled = true;
-    orbit.update();
-    modeInfo.textContent = 'Orbit (F: walk)';
-  }
-  crosshair.hidden = !walk;
-  if (!walk) { koleksiFocus = null; koleksiHint.hidden = true; }
-  flashBtn.hidden = !walk;
-  toggleFlashlight(false); // always start a walk with the light off; switch it off when leaving
-}
+    return out;
+  },
+  getReach: () => INFO_REACH + walk.reachExtra(),   // TPP: jangkauan diukur dari kepala karakter
+  isBlocked: (a, b) => house.blocked(a, b),
+  requestRender: redraw,
+});
+ui.info = info;
+info.setTopInset(() => $('hud').getBoundingClientRect().bottom - app.getBoundingClientRect().top);
 
-const hotspotEl = $('hotspot');
-let hotspotGroup = null;
+// Pengaturan pengunjung (disimpan di localStorage 'lamin.settings') diterapkan oleh quality.applySettings.
+const hud = createHud({ params, onApply: quality.applySettings, getInfo: () => info });
+hud.setMode('orbit');
+hints.showModeHelp('orbit');
+const roomStatus = createRoomStatus({ app, hud });
+window.__ui = { info, hud };   // untuk konsol dan skrip screenshot
 
-// ---- collection info (src/viewer/koleksi.js): orbit = click a piece, walk = look at it within reach and press E
-const KOLEKSI_REACH = 3.0;                          // m, how close a walker must be to read a piece
-const koleksiEl = $('koleksi'), koleksiHint = $('koleksi-hint');
-const koleksiRay = new Raycaster();
-let koleksiData = { alias: {}, items: {} }, koleksiTargets = [], koleksiShown = null, koleksiFocus = null;
-function showKoleksi(t) {
-  koleksiShown = t;
-  koleksiEl.hidden = !t;
-  if (!t) return;
-  const close = renderPanel(koleksiEl, koleksiData.items[t.key]);
-  close.addEventListener('click', () => showKoleksi(null));
-  showHotspot(null);
-}
-function koleksiAt(ndcX, ndcY, maxDist) {
-  koleksiRay.setFromCamera(new Vector2(ndcX, ndcY), camera);
-  return pickKoleksi(koleksiRay.ray, koleksiTargets, maxDist);
-}
-// while walking: what the crosshair rests on, within reach (called every rendered frame)
-function updateKoleksiFocus() {
-  const t = walking && pointer.isLocked ? koleksiAt(0, 0, KOLEKSI_REACH) : null;
-  if (t === koleksiFocus) return;
-  koleksiFocus = t;
-  koleksiHint.hidden = !t;
-  if (t) koleksiHint.textContent = `E: lihat info ${koleksiData.items[t.key].judul}`;
-}
-
-// In walk mode the pointer is locked to the canvas, so the wheel never reaches the panel: while a panel is open, the wheel scrolls it.
+// ---------------------------------------------------------------- input
 window.addEventListener('wheel', (e) => {
-  if (!koleksiShown || !pointer.isLocked) return;
-  koleksiEl.querySelector('.k-body')?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 32 : 1) });   // the body scrolls, the header stays
+  if (!info.panelOpen() || !walk.pointer.isLocked) return;
+  koleksiEl.querySelector('.k-body')?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 32 : 1) });
   e.preventDefault();
 }, { passive: false });
 
 renderer.domElement.addEventListener('click', (e) => {
-  if (walking) {
-    if (!pointer.isLocked) pointer.lock();
+  if (state.walking) {
+    if (!walk.pointer.isLocked && !walk.touch.enabled) walk.pointer.lock();
     return;
   }
-  const r = renderer.domElement.getBoundingClientRect();
-  const t = koleksiAt(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, Infinity);
-  if (t) { showKoleksi(t); return; }
-  showKoleksi(null);
-  const h = hotspotGroup?.visible ? pickHotspot(e, renderer.domElement, camera, hotspotGroup) : null;
-  showHotspot(h);
+  hud.closeSettings();
+  info.click(e);
 });
 
-function showHotspot(h) {
-  hotspotEl.hidden = !h;
-  if (!h) return;
-  hotspotEl.textContent = '';
-  const t = document.createElement('strong');
-  t.textContent = h.title ?? h.id;
-  const area = document.createElement('div');
-  area.className = 'dim';
-  area.textContent = h.area;
-  const d = document.createElement('p');
-  d.textContent = h.description ?? '';
-  hotspotEl.append(t, area, d);
+walk.pointer.addEventListener('unlock', () => {
+  walk.clearKeys();
+  if (!state.walking) return;
+  if (info.isOpen()) info.focusCard(); else hud.openSettings(true);
+});
+walk.pointer.addEventListener('lock', () => { hud.closeSettings(); redraw(); });
+
+function goHome() {
+  if (state.walking) return;
+  camera.position.copy(homeView.pos);
+  orbit.target.copy(homeView.target);
+  orbit.update();
+  redraw();
 }
+
+// PETA TOMBOL KEYBOARD (semua pintasan ada di sini)
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'Escape' && koleksiShown) { showKoleksi(null); return; }
-  if (e.code === 'KeyE' && !e.repeat && walking) { showKoleksi(koleksiFocus && koleksiFocus !== koleksiShown ? koleksiFocus : null); return; }
-  if (e.code === 'KeyF' && !e.repeat) { setMode(!walking); return; }
-  if (e.code === 'KeyL' && !e.repeat && walking) { toggleFlashlight(); return; }
-  if (walking) {
-    keys.add(e.code);
-    if (e.code === 'Space') e.preventDefault();
-  }
-});
-window.addEventListener('keyup', (e) => keys.delete(e.code));
-window.addEventListener('blur', () => keys.clear());
-
-const euler = new Euler(0, 0, 0, 'YXZ');
-function updateWalk(dt) {
-  if (!pointer.isLocked) return;
-  euler.setFromQuaternion(camera.quaternion, 'YXZ');
-  const input = {
-    forward: (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0),
-    right: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0),
-    jump: keys.has('Space'),
-    run: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-    yaw: euler.y,
-  };
-  player = stepPlayer(player, input, colliders, dt);
-  camera.position.set(player.position.x, player.position.y + PLAYER.eye, player.position.z);
-}
-
-// ---------------------------------------------------------------- performance
-// If frames stay slow the viewer lowers its own quality, one step per second or so: first the lamp
-// shadows (the biggest saving), then the resolution. ?perf=off keeps it from doing that (for benchmarks).
-function setResolution(ratio) {
-  renderer.setPixelRatio(ratio);
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  needsRender = true;
-}
-const governor = params0().get('perf') === 'off' ? { tick: () => null, reset() {} } : createGovernor([
-  { name: 'lamp shadows off', applicable: () => $('opt-lamp-shadows').checked, apply: () => { $('opt-lamp-shadows').checked = false; applyOptions(); } },
-  { name: 'resolution 1x', applicable: () => renderer.getPixelRatio() > 1, apply: () => setResolution(1) },
-  { name: 'resolution 0.75x', applicable: () => renderer.getPixelRatio() > 0.75, apply: () => setResolution(0.75) },
-]);
-function showAuto({ step, avg }) {
-  let el = $('auto-info');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'auto-info'; el.className = 'dim';
-    checkEl.appendChild(el);
-  }
-  el.textContent = `Auto: ${step} (frames took ${avg.toFixed(0)} ms on average)`;
-  governor.reset();
-}
-function params0() { return new URLSearchParams(location.search); }
-
-// ---------------------------------------------------------------- load
-const checkEl = $('check');
-let ready = false;         // nothing is drawn before the lights are set up and every shader is compiled (load())
-let needsRender = true;   // set by anything that changes the picture; the loop renders once and clears it
-let placeholderGroups = [];
-let lampLights = [];
-let lanternCount = 0;
-let lampPositions = [];
-let lampCores = [];
-let helpers = {};
-let highlightEntries = [];
-
-async function load() {
-  const t0 = performance.now();
-  let asm;
-  try {
-    asm = await assemble();
-  } catch (e) {
-    checkEl.textContent = '';
-    const d = document.createElement('div');
-    d.className = 'err';
-    d.textContent = 'Assembly failed: ' + (e?.message ?? e);
-    checkEl.appendChild(d);
-    console.error(e);
+  if (e.code === 'Escape') {
+    if (!hud.closeSettings()) info.escape();
     return;
   }
-  const tModels = performance.now() - t0;
-  await env.ready;   // the sky light probe's coefficients (read back from the GPU) are in before the first frame
-  // Blended (alpha BLEND) surfaces, such as the soft ground shadow decal under the house, cast no shadow: the
-  // shadow map would treat them as solid. (Alpha-tested cut-outs still do, their holes are honoured.)
-  const enhancedMats = new WeakSet();
-  asm.root.traverse((o) => {
-    if (!o.isMesh) return;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    if (mats.some((m) => m.transparent)) o.castShadow = false;
-    for (const m of mats) {
-      if (m.name === 'Daun_Ranting' && m.map) {
-        // Cut-out shadow matching actual leaf shapes + hierarchical leaf flutter & translucency
-        o.customDepthMaterial = new MeshDepthMaterial({
-          depthPacking: RGBADepthPacking,
-          map: m.map,
-          alphaTest: m.alphaTest || 0.5,
-        });
-        if (!enhancedMats.has(m)) {
-          enhancedMats.add(m);
-          m.onBeforeCompile = (shader) => {
-            shader.uniforms.uTime = env.timeUniform;
-            shader.vertexShader = `
-              uniform float uTime;
-              ${shader.vertexShader}
-            `.replace(
-              '#include <begin_vertex>',
-              `
-              #include <begin_vertex>
-              vec4 wPosLeaf = modelMatrix * vec4(transformed, 1.0);
-              float sway = sin(uTime * 1.4 + wPosLeaf.x * 0.4 + wPosLeaf.z * 0.4) * 0.04;
-              float flutter = sin(uTime * 5.2 + wPosLeaf.x * 3.1 + wPosLeaf.y * 2.7 + wPosLeaf.z * 2.9) * 0.025;
-              transformed.x += sway + flutter;
-              transformed.y += flutter * 0.5;
-              `,
-            );
-            shader.fragmentShader = shader.fragmentShader.replace(
-              '#include <emissivemap_fragment>',
-              `
-              #include <emissivemap_fragment>
-              // Subtle warm sunlit translucency on leaves
-              totalEmissiveRadiance += diffuseColor.rgb * vec3(0.08, 0.14, 0.03);
-              `,
-            );
-          };
-          m.needsUpdate = true;
-        }
-      }
-    }
-  });
-  scene.add(asm.root);
-  audio.attachToSape(asm.instanceGroups);
-  colliders = asm.colliders;
-  koleksiData = await loadKoleksi(import.meta.env.BASE_URL);
-  koleksiTargets = makeTargets(asm.instances, asm.parts, koleksiData);
-  // ?koleksi=<instance id> opens that piece's panel at start (demos, screenshots)
-  const k0 = new URLSearchParams(location.search).get('koleksi');
-  if (k0) showKoleksi(koleksiTargets.find((t) => t.id === k0) ?? null);
-  lampLights = createLampLights(scene, asm.lamps);
-  lampCores = asm.lampCores;
-  lanternCount = asm.lamps.length;
-  lampPositions = asm.lamps;
-  placeholderGroups = asm.instanceGroups.filter((g) => g.userData.placeholder);
-  // ?noroof hides the roofs, to look into the rooms from above (the camera link in docs, layout screenshots)
-  if (new URLSearchParams(location.search).has('noroof')) for (const g of asm.instanceGroups) if (g.name.startsWith('atap')) g.visible = false;
-  highlightEntries = preparePlaceholderMaterials(asm.instanceGroups);
-  helpers = {
-    colliders: makeColliderHelpers(asm.colliders),
-    anchors: makeAnchorHelpers(asm.instanceGroups, asm.parts),
-  };
-  scene.add(helpers.colliders, helpers.anchors);
-  const hs = await loadHotspots(asm.manifest.areas);
-  asm.loadErrors.push(...hs.errors);
-  hotspotGroup = makeHotspotMarkers(hs.hotspots);
-  scene.add(hotspotGroup);
-  runCheck(asm, checkEl);
-  window.__ready = true;
-  const lampLine = document.createElement('div');
-  lampLine.className = 'dim';
-  lampLine.id = 'lamp-info';
-  checkEl.appendChild(lampLine);
-  applyOptions();   // lamps, shadows and night are set BEFORE the first frame: changing them later recompiles every material
-  // Compile every shader now, in parallel (KHR_parallel_shader_compile), instead of during the first frames: with 8 shadow-casting
-  // lamps each material's program is large, and compiling them one by one inside the render loop froze the page for seconds.
-  const prep = document.createElement('div');
-  prep.className = 'dim'; prep.textContent = 'Preparing lights and shaders...';
-  checkEl.appendChild(prep);
-  const t1 = performance.now();
-  try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('shader precompile failed', e); }
-  // One hidden warm-up frame with frustum culling off: every mesh and texture is uploaded to the GPU and every static
-  // shadow map (the sun's and each lamp's six faces) is drawn NOW, behind the "Preparing" line, not when the visitor
-  // first turns towards a room or steps into the tilong in first person.
-  await new Promise((r) => requestAnimationFrame(r));   // let the HUD line paint first
-  const culled = [];
-  scene.traverse((o) => { if (o.isMesh) { culled.push([o, o.frustumCulled]); o.frustumCulled = false; } });
-  renderer.render(scene, camera);
-  renderer.getContext().finish();
-  for (const [o, f] of culled) o.frustumCulled = f;
-  const t2 = performance.now();
-  prep.remove();
-  ready = true;
-  needsRender = true;
-  // where the start-up time goes (shown in the HUD): loading the models, compiling the shaders, and the first frame
-  // (which draws the static shadow maps: every lamp's six faces and the sun's)
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const first = performance.now() - t2;
-    const el = document.createElement('div');
-    el.className = 'dim'; el.id = 'startup-info';
-    el.textContent = `Start-up: models ${(tModels / 1000).toFixed(1)} s, shaders + warm-up ${((t2 - t1) / 1000).toFixed(1)} s, first frame after ${(first / 1000).toFixed(1)} s`;
-    checkEl.appendChild(el);
-    console.info(el.textContent);
-  }));
-}
-
-function applyOptions() {
-  needsRender = true;
-  const showPh = $('opt-placeholders').checked;
-  placeholderGroups.forEach((g) => (g.visible = showPh));
-  if (helpers.colliders) helpers.colliders.visible = $('opt-colliders').checked;
-  if (helpers.anchors) helpers.anchors.visible = $('opt-anchors').checked;
-  if (hotspotGroup) hotspotGroup.visible = $('opt-hotspots').checked;
-  if (!$('opt-hotspots').checked) showHotspot(null);
-  setHighlight(highlightEntries, $('opt-highlight').checked);
-  setNight($('opt-night').checked);
-  setLamps(lampLights, lampCores, { on: $('opt-lamps').checked, shadows: $('opt-lamp-shadows').checked, night: $('opt-night').checked });
-  refreshShadows([sun, ...lampLights]); // visible geometry may have changed (placeholders)
-  const li = $('lamp-info');
-  if (li) li.textContent = `Lamps: ${lanternCount} lanterns, ${lampLights.length} lights, ${shadowCount(lampLights)} casting shadows`;
-}
-['opt-placeholders', 'opt-hotspots', 'opt-colliders', 'opt-anchors', 'opt-highlight', 'opt-night', 'opt-lamps', 'opt-lamp-shadows'].forEach((id) => {
-  $(id).addEventListener('change', () => {
-    applyOptions();
-    $(id).blur(); // keep F / Space going to the page
-  });
+  if (isTypingTarget(e.target)) return;
+  const once = !e.repeat;
+  if (e.code === 'KeyI' && once && !e.ctrlKey && !e.metaKey) { hud.toggleInfo(); return; }
+  if (e.code === 'KeyV' && once && state.walking) { walk.setPerspective(nextPerspective(state.perspective)); return; }
+  if (e.code === 'KeyE' && once && state.walking && state.perspective !== 'spectator') { info.pressE(); return; }
+  if (e.code === 'KeyF' && once) { walk.setMode(!state.walking); return; }
+  if (e.code === 'KeyH' && once) { hints.toggleHelp(); return; }
+  if (e.code === 'KeyR' && once && !state.walking) { goHome(); return; }
+  if (e.code === 'KeyG' && once) { toggleFullscreen(); return; }
+  if (e.code === 'KeyM' && once && state.walking) { hud.set('minimap', !hud.settings.minimap); return; }
+  if (e.code === 'KeyL' && once && state.walking) { walk.toggleFlashlight(); return; }
+  if (state.walking) walk.keyDown(e);
 });
+window.addEventListener('keyup', (e) => walk.keyUp(e.code));
+window.addEventListener('blur', () => walk.clearKeys());
+$('ui-mode')?.addEventListener('click', (e) => { walk.setMode(!state.walking); e.currentTarget.blur(); });
+bindToolbar({ goHome });
 
-// URL options (handy for demos and screenshots): ?night starts in night mode;
-// ?cam=x,y,z&look=x,y,z places the orbit camera.
-const params = new URLSearchParams(location.search);
-if (params.has('night')) $('opt-night').checked = true;
-if (params.get('placeholders') === '0') $('opt-placeholders').checked = false;
-if (params.get('lamps') === '0') $('opt-lamps').checked = false;
-if (params.get('lampshadows') === '0') $('opt-lamp-shadows').checked = false;
-if (params.get('shadowzones')) LAMP.shadowZones = params.get('shadowzones').split(',');
-if (params.get('merge') === '0') LAMP.merge = false;
-const vec = (s) => (s ? s.split(',').map(Number) : null);
-const camAt = vec(params.get('cam')), lookAt = vec(params.get('look'));
-if (camAt?.length === 3) camera.position.set(...camAt);
-if (lookAt?.length === 3) orbit.target.set(...lookAt);
-orbit.update();
-// ?bench=N renders N frames back to back after loading and shows the average cost per frame in the HUD
-// (for comparing settings: software rendering in a headless browser is dominated by pixel work,
-// which is exactly what the lights and shadows add).
-async function runBench(n) {
-  while (!window.__ready) await new Promise((r) => setTimeout(r, 100));
-  renderer.setAnimationLoop(null);   // nothing else may render while we measure
-  await new Promise((r) => setTimeout(r, 300));
-  applyOptions();
-  const gl = renderer.getContext();
-  // ?clock=<url> returns a real wall-clock time in ms: a headless browser started with
-  // --virtual-time-budget fakes performance.now(), so the benchmark asks a server for the time.
-  const clock = params.get('clock');
-  const now = clock ? async () => Number(await (await fetch(clock, { cache: 'no-store' })).text()) : async () => performance.now();
-  // ?dbg=a,b,c switches individual costs off to see what each one is worth: sun0 (no sun shadow),
-  // fog0, hemi0, pbr0 (plain materials without normal/roughness maps), tex0 (no colour textures)
-  for (const f of (params.get('dbg') ?? '').split(',').filter(Boolean)) {
-    if (f === 'sun0') sun.castShadow = false;
-    if (f === 'fog0') scene.fog = null;
-    if (f === 'hemi0') hemi.intensity = 0;
-    // roof0 hides the roof, roofrecv0 / roofcast0 stop it receiving / casting shadows
-    if (f.startsWith('roof')) scene.traverse((o) => {
-      if (!o.isMesh) return;
-      for (let a = o; a; a = a.parent) {
-        if (!String(a.userData?.component ?? '').startsWith('atap')) continue;
-        if (f === 'roof0') o.visible = false;
-        if (f === 'roofrecv0') o.receiveShadow = false;
-        if (f === 'roofcast0') o.castShadow = false;
-        break;
-      }
-    });
-    scene.traverse((o) => {
-      if (!o.isMesh) return;
-      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (f === 'pbr0') { m.normalMap = null; m.roughnessMap = null; m.metalnessMap = null; m.needsUpdate = true; }
-        if (f === 'tex0') { m.map = null; m.needsUpdate = true; }
-      }
-    });
-  }
-  const px = new Uint8Array(4);
-  const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // reading a pixel waits until the GPU has finished
-  const measure = async (frames) => {
-    renderer.render(scene, camera); sync();                    // warm-up: compiles the shaders
-    renderer.info.reset();
-    const t0 = await now();
-    for (let i = 0; i < frames; i++) renderer.render(scene, camera);
-    sync();
-    return ((await now()) - t0) / frames;
-  };
-  const show = (id, text) => {
-    const d = document.createElement('div');
-    d.id = id; d.className = 'dim'; d.textContent = text;
-    checkEl.appendChild(d);
-  };
-  // ?matrix=R measures several lamp set-ups one after the other, R rounds, and reports the median of
-  // each relative to "lamps off". Measuring them in turn in one page keeps a changing machine load
-  // (turbo, other programs) from favouring one of them.
-  const rounds = Number(params.get('matrix') || 0);
-  if (rounds) {
-    const ALL = ['tilong', 'amin'];
-    const configs = [
-      { name: 'A lamps off', lamps: false },
-      { name: 'B old: 17 lights, no shadows', merge: false, shadows: false },
-      { name: 'C old: 17 lights + 8 shadow maps', merge: false, zones: ALL },
-      { name: 'D new: 7 lights, no shadows', shadows: false },
-      { name: 'E new default: 7 lights + 2 shadow maps', zones: ['tilong'] },
-      { name: 'F new: 7 lights + 4 shadow maps', zones: ALL },
-    ];
-    const times = configs.map(() => []);
-    for (let r = 0; r < rounds; r++) {
-      for (const [i, c] of configs.entries()) {
-        for (const l of lampLights) { scene.remove(l); l.shadow?.map?.dispose(); l.dispose?.(); }
-        LAMP.merge = c.merge ?? true;
-        LAMP.shadowZones = c.zones ?? ['tilong'];
-        lampLights = createLampLights(scene, lampPositions);
-        $('opt-lamps').checked = c.lamps !== false;
-        $('opt-lamp-shadows').checked = c.shadows !== false;
-        applyOptions();
-        times[i].push(await measure(n));
-      }
-    }
-    const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
-    const base = med(times[0]);
-    show('bench', 'bench ' + configs.map((c, i) => `${c.name}: ${med(times[i]).toFixed(0)} ms (${(med(times[i]) / base * 100).toFixed(0)}%) [${times[i].map((t) => t.toFixed(0)).join(' ')}]`).join(' | '));
-    return;
-  }
-  const ms = await measure(n);
-  show('bench', `bench ${ms.toFixed(1)} ms/frame over ${n} frames, ${renderer.info.render.calls / n} draw calls, ${Math.round(renderer.info.render.triangles / n / 1000)}k triangles`);
-  return ms;
-}
-if (params.has('bench')) runBench(Math.max(1, Number(params.get('bench')) || 5));
-load();
+// ---------------------------------------------------------------- mulai
+const loading = createLoading();
+options.applyUrl();
+if (params.has('bench')) runBench(Math.max(1, Number(params.get('bench')) || 5), { stage, orbit, options });
+loadHouse({ stage, orbit, info, walk, loading, options, audio });
 
-// ---------------------------------------------------------------- loop / resize
-window.addEventListener('resize', () => {
-  needsRender = true;
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-// Render only when something changed: while walking (the camera is always moving), while the orbit
-// camera moves or is still gliding to a stop (damping), and after an option, size or mode change.
-// A still scene costs nothing, which also keeps a laptop cool and quiet.
+// ---------------------------------------------------------------- loop render
 let last = performance.now();
 let lastRender = 0;
 renderer.setAnimationLoop((now) => {
-  if (!ready) return;
+  if (!state.ready) return;
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  env.update(now * 0.001);
+  stage.env.update(now * 0.001);
   let draw = true;
-  if (walking) { updateWalk(dt); updateKoleksiFocus(); }
-  else { orbit.update(); }
+  if (state.walking) {
+    walk.frame(dt);
+    const at = walk.position();
+    roomStatus.update(at, walk.yaw());
+    roomStatus.updateStartHint(!walk.touch.enabled && !walk.pointer.isLocked && !hud.settingsOpen && !info.isOpen());
+  } else {
+    orbit.update();
+  }
+  if (house.lampLights.length) updateLamps(house.lampLights, walk.lampFocus(), dt);
   if (!draw) return;
-  needsRender = false;
-  renderer.render(scene, camera);
-  const gap = lastRender ? now - lastRender : 0;    // time since the previous rendered frame
+  state.needsRender = false;
+  renderer.render(stage.scene, camera);
+  info.frame(now);
+  const gap = lastRender ? now - lastRender : 0;
   lastRender = now;
-  const hit = governor.tick(gap);
-  if (hit) showAuto(hit);
+  quality.tick(gap);
 });

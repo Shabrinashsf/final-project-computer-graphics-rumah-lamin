@@ -1,4 +1,5 @@
-// Debug overlays: collider wireframes, anchor axes, placeholder highlight.
+// ALAT BANTU DEBUG (panel dev): garis kotak tabrakan (Box3Helper), sumbu anchor (AxesHelper), dan sorotan
+// oranye untuk bagian yang masih placeholder. Tidak dipakai pengunjung biasa.
 import { AxesHelper, Box3Helper, Color, Group } from 'three';
 
 export function makeColliderHelpers(colliders) {

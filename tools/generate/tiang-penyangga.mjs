@@ -1,3 +1,8 @@
+// [RINGKASAN] ASET: tiang penyangga berukir yang memikul rangka atap (di tilong, dalam amin, dan usei).
+// Ukirannya geometri 3D sungguhan: ExtrudeGeometry (panel ukir), TubeGeometry (sulur), IcosahedronGeometry, digabung dengan
+// mergeGeometries (satu mesh per bahan = sedikit draw call). Collider mengikuti bentuk tiang sampai ke atas.
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // tiang_penyangga: the one support post used everywhere a post carries the roof frame — in the
 // tilong, the dalam amin and the usei (middle row and front row). Plain wood, no picture
 // textures; every carving is real 3D geometry. After the joglo references in docs/design:
@@ -285,7 +290,8 @@ export function tiangPenyangga(H) {
     ...sikuNodes(merge('siku', siku)),
     collider('col_tiang_penyangga', -half, 0, -half, half, H, half),
     collider('col_tiang_penyangga_umpak', -umpakHalf, 0, -umpakHalf, umpakHalf, umpakTop, umpakHalf),
-    collider('col_tiang_penyangga_kaki', -footHalf, umpakTop, -footHalf, footHalf, baseTop, footHalf),
+    // the carved foot's collider runs up the whole post: ending at the foot's top (1.2 m) left a ledge a jumping visitor could stand on, a metre up the post
+    collider('col_tiang_penyangga_kaki', -footHalf, umpakTop, -footHalf, footHalf, H, footHalf),
     anchor('anchor_base', 0, 0, 0),
     anchor('anchor_top', 0, H, 0),
     // lamp hooks: the bottom of the left and right bracket tips (lampu.glb hangs from them)

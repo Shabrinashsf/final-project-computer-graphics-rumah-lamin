@@ -1,6 +1,6 @@
-// Hotspots: public/data/hotspot-<area>.json → clickable markers.
-// File format: { "area": "<area>", "hotspots": [{ "id", "title", "description", "position": [x, y, z] }] }
-// Positions are world coordinates in metres (same space as the models).
+// HOTSPOT LAMA: public/data/hotspot-<area>.json -> bola penanda di scene (panel dev; penanda yang dilihat pengunjung
+// ada di ui/info.js). Format: { "area", "hotspots": [{ "id", "title", "description", "position": [x, y, z] }] }.
+// Posisi dalam koordinat dunia, meter (ruang yang sama dengan model).
 import { Group, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector2 } from 'three';
 
 const COLORS = { eksterior: 0x38bdf8, interior: 0xfacc15, atap: 0xf472b6, props: 0x4ade80 };

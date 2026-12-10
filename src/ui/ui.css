@@ -1,0 +1,288 @@
+/* The visitor UI: one look for the bar, the settings, the developer section, the pins, the prompt and the info card.
+   Dark warm translucent surfaces with the gold accent of the collection panel (#koleksi in style.css).
+   --ui-scale (the "Ukuran teks" setting) scales the text; every size below is in em of the component's base size. */
+:root {
+  --ui-scale: 1;
+  --ui-gold: #e6c063;
+  --ui-gold-soft: rgb(230 192 99 / 18%);
+  --ui-ink: #ebe5d9;
+  --ui-dim: #a39c90;
+  --ui-line: rgb(255 255 255 / 9%);
+  --ui-bg: rgb(22 19 16 / 84%);
+  --ui-bg-solid: rgb(22 19 16 / 96%);
+  --ui-font: system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+  --ui-serif: Georgia, 'Times New Roman', serif;
+}
+
+.ui-surface {
+  color: var(--ui-ink);
+  font-family: var(--ui-font);
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-gold-soft);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 35%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+[hidden] { display: none !important; }
+.ui-ico { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#app kbd {
+  padding: 0 0.4em; font: 600 0.78em/1.5 var(--ui-font); color: var(--ui-dim);
+  border: 1px solid rgb(255 255 255 / 16%); border-bottom-width: 2px; border-radius: 4px;
+}
+
+/* ---- the visitor bar (top left) */
+.ui-bar {
+  position: absolute; top: 12px; left: 12px; z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px;
+  max-width: calc(100% - 24px); padding: 4px;
+  font-size: calc(13px * var(--ui-scale));
+}
+.ui-mode {
+  display: inline-flex; align-items: center; gap: 0.45em; padding: 0.35em 0.7em 0.35em 0.6em;
+  font: inherit; font-weight: 600; color: var(--ui-gold); white-space: nowrap; cursor: pointer;
+  background: transparent; border: 1px solid transparent; border-radius: 7px;
+}
+.ui-mode:hover { background: rgb(255 255 255 / 6%); }
+.ui-mode:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 1px; }
+.ui-mode[data-mode="orbit"] .ui-ico ellipse { stroke-dasharray: none; }
+.ui-sep { width: 1px; height: 1.6em; margin: 0 3px; background: var(--ui-line); }
+.ui-toggle, .ui-btn-bar {
+  position: relative; display: inline-flex; align-items: center; gap: 0.45em;
+  padding: 0.4em 0.7em; font: inherit; color: var(--ui-ink); white-space: nowrap; cursor: pointer;
+  background: transparent; border: 1px solid transparent; border-radius: 7px;
+}
+.ui-toggle:hover, .ui-btn-bar:hover { background: rgb(255 255 255 / 6%); }
+.ui-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.ui-toggle:has(input:checked), .ui-btn-bar[aria-pressed="true"] { color: #fff6df; background: rgb(230 192 99 / 16%); border-color: rgb(230 192 99 / 38%); }
+.ui-toggle:has(input:checked) .ui-ico, .ui-btn-bar[aria-pressed="true"] .ui-ico { color: var(--ui-gold); }
+.ui-toggle:has(input:focus-visible), .ui-btn-bar:focus-visible, .ui-persp button:focus-visible {
+  outline: 2px solid var(--ui-gold); outline-offset: 1px;
+}
+#ui-btn-settings { padding-inline: 0.55em; }
+#ui-btn-settings .ui-label, .ui-icon-only .ui-label { display: none; }
+.ui-icon-only { padding-inline: 0.55em; }
+.ui-persp { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; }
+.ui-persp button {
+  padding: 0.3em 0.6em; font: inherit; font-size: 0.92em; color: var(--ui-dim); cursor: pointer;
+  background: rgb(255 255 255 / 4%); border: 1px solid var(--ui-line); border-radius: 6px;
+}
+.ui-persp button[aria-pressed="true"] { color: #fff6df; background: rgb(230 192 99 / 22%); border-color: rgb(230 192 99 / 55%); }
+.ui-persp kbd { margin-left: 4px; }
+
+/* the help line under the bar: a small pill, fades out a few seconds after a mode change (hints.js adds .is-faded) */
+.ui-help {
+  position: absolute; top: 58px; left: 12px; z-index: 4; margin: 0; max-width: min(780px, calc(100% - 24px));
+  padding: 0.3em 0.9em; font: calc(12px * var(--ui-scale)) / 1.5 var(--ui-font); color: var(--ui-ink);
+  background: var(--ui-bg); border: 1px solid var(--ui-line); border-radius: 14px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  pointer-events: none; transition: opacity 0.6s;
+}
+.ui-help.is-faded { opacity: 0; }
+
+/* the room name while walking, the click-to-start hint, and the notice when quality is lowered */
+.ui-room {
+  position: absolute; top: 12px; right: 12px; z-index: 4; padding: 0.45em 1em; font: 600 calc(14px * var(--ui-scale)) / 1.3 var(--ui-serif);
+  color: #faf3e3; letter-spacing: 0.02em; pointer-events: none; animation: ui-room-in 0.3s ease-out;
+}
+.ui-room small { display: block; font: 600 0.62em/1.2 var(--ui-font); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ui-gold); }
+@keyframes ui-room-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.ui-start {
+  position: absolute; left: 50%; top: 72%; z-index: 4; margin: 0; padding: 0.55em 1.2em; transform: translateX(-50%);
+  font: 500 calc(14px * var(--ui-scale)) / 1.3 var(--ui-font); pointer-events: none; white-space: nowrap;
+}
+.ui-toast {
+  position: absolute; left: 50%; bottom: 20px; z-index: 8; max-width: min(520px, calc(100% - 24px)); padding: 0.6em 1em; transform: translateX(-50%);
+  font: calc(13px * var(--ui-scale)) / 1.45 var(--ui-font); text-align: center; pointer-events: none;
+}
+.ui-pause { margin: 0; padding: 0.55em 1.1em; font-size: 0.9em; color: #1d1710; background: var(--ui-gold); }
+
+/* the mini-map (minimap.js), under the room chip */
+.ui-map { position: absolute; top: 62px; right: 12px; z-index: 4; width: 176px; padding: 6px; pointer-events: none; }
+.ui-map svg { display: block; width: 100%; height: auto; }
+.ui-map-room { fill: rgb(255 255 255 / 4%); stroke: rgb(230 192 99 / 55%); stroke-width: 0.35; }
+.ui-map-room.is-here { fill: rgb(230 192 99 / 30%); stroke: var(--ui-gold); stroke-width: 0.5; }
+.ui-map-label { font: 600 1.7px var(--ui-font); fill: var(--ui-ink); pointer-events: none; }
+.ui-map-me circle { fill: #fff6df; stroke: #161310; stroke-width: 0.4; }
+.ui-map-me path { fill: var(--ui-gold); stroke: #161310; stroke-width: 0.3; }
+
+/* ---- settings panel */
+.ui-settings {
+  position: absolute; top: 56px; left: 12px; z-index: 7;
+  display: flex; flex-direction: column; width: 340px; max-width: calc(100% - 24px); max-height: calc(100% - 68px);
+  font-size: calc(13.5px * var(--ui-scale)); background: var(--ui-bg-solid); outline: none;
+}
+.ui-settings-head { display: flex; align-items: center; justify-content: space-between; padding: 0.8em 0.8em 0.6em 1.1em; border-bottom: 1px solid var(--ui-line); }
+.ui-settings-head h2 { margin: 0; font: 600 1.15em/1.3 var(--ui-serif); color: #faf3e3; }
+.ui-settings-body { overflow-y: auto; padding: 0.4em 1.1em 1em; scrollbar-width: thin; scrollbar-color: rgb(230 192 99 / 30%) transparent; }
+.ui-icon-btn {
+  width: 28px; height: 28px; font-size: 18px; line-height: 1; color: var(--ui-dim); cursor: pointer;
+  background: none; border: 1px solid var(--ui-line); border-radius: 50%;
+}
+.ui-icon-btn:hover { color: #fff; border-color: rgb(230 192 99 / 40%); }
+.ui-sec { margin: 0; padding: 0.6em 0 0.2em; border: 0; border-top: 1px solid var(--ui-line); }
+.ui-sec:first-child { border-top: 0; }
+.ui-sec legend { float: left; width: 100%; padding: 0.4em 0 0.3em; font-size: 0.78em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-gold); }
+.ui-row { clear: both; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3em 0.8em; padding: 0.35em 0; }
+.ui-row--end { justify-content: flex-end; }
+.ui-row-label { display: flex; flex-direction: column; flex: 1 1 9em; min-width: 0; cursor: default; }
+.ui-row-label small { font-size: 0.82em; color: var(--ui-dim); }
+.ui-row--switch .ui-row-label { cursor: pointer; }
+.ui-row-hint { flex-basis: 100%; margin: 0; font-size: 0.85em; color: var(--ui-dim); }
+.ui-row.is-disabled .ui-row-label { opacity: 0.5; }
+.ui-segment { display: inline-flex; padding: 2px; background: rgb(255 255 255 / 5%); border: 1px solid var(--ui-line); border-radius: 8px; }
+.ui-segment label { position: relative; cursor: pointer; }
+.ui-segment input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.ui-segment span { display: block; padding: 0.3em 0.7em; font-size: 0.92em; color: var(--ui-dim); border-radius: 6px; }
+.ui-segment input:checked + span { color: #1d1710; font-weight: 600; background: var(--ui-gold); }
+.ui-segment input:focus-visible + span { outline: 2px solid var(--ui-gold); outline-offset: 1px; }
+.ui-switch {
+  appearance: none; position: relative; flex: none; width: 36px; height: 20px; margin: 0; cursor: pointer;
+  background: rgb(255 255 255 / 14%); border-radius: 999px; transition: background 0.15s;
+}
+.ui-switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px;
+  background: #f4ede0; border-radius: 50%; transition: transform 0.15s;
+}
+.ui-switch:checked { background: var(--ui-gold); }
+.ui-switch:checked::after { transform: translateX(16px); background: #1d1710; }
+.ui-switch:disabled { cursor: not-allowed; opacity: 0.45; }
+.ui-switch:focus-visible, .ui-settings select:focus-visible, .ui-range input:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 2px; }
+.ui-settings select {
+  padding: 0.3em 0.5em; font: inherit; color: var(--ui-ink); background: rgb(255 255 255 / 6%);
+  border: 1px solid var(--ui-line); border-radius: 6px;
+}
+.ui-settings select option { color: #111; }
+.ui-range { display: flex; align-items: center; gap: 0.5em; }
+.ui-range input { width: 120px; accent-color: var(--ui-gold); }
+.ui-range-val { min-width: 2.8em; text-align: right; font-variant-numeric: tabular-nums; color: var(--ui-dim); }
+.ui-btn {
+  padding: 0.4em 0.9em; font: inherit; font-size: 0.92em; color: var(--ui-ink); cursor: pointer;
+  background: rgb(255 255 255 / 6%); border: 1px solid rgb(255 255 255 / 14%); border-radius: 7px;
+}
+.ui-btn:hover { border-color: rgb(230 192 99 / 50%); }
+.ui-btn:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 2px; }
+.ui-btn--primary { color: #1d1710; font-weight: 600; background: var(--ui-gold); border-color: var(--ui-gold); }
+.ui-btn--primary:hover { background: #f0cf7c; }
+.ui-settings-foot { margin: 0.8em 0 0; font-size: 0.82em; color: var(--ui-dim); text-align: center; }
+
+/* ---- developer section (bottom left) */
+.ui-dev {
+  position: absolute; left: 12px; bottom: 12px; z-index: 5; width: 340px; max-width: calc(100% - 24px); max-height: 46%;
+  overflow: auto; font-size: 12.5px; background: var(--ui-bg-solid); scrollbar-width: thin; scrollbar-color: rgb(230 192 99 / 30%) transparent;
+}
+.ui-dev summary { padding: 7px 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.85em; color: var(--ui-gold); cursor: pointer; }
+.ui-dev summary:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: -2px; border-radius: 8px; }
+.ui-dev-body { display: grid; gap: 5px; padding: 0 12px 10px; }
+.ui-dev label { display: flex; gap: 8px; align-items: center; cursor: pointer; color: var(--ui-ink); }
+.ui-dev input[type="checkbox"] { accent-color: var(--ui-gold); }
+#check { font-size: 12px; line-height: 1.45; border-top: 1px solid var(--ui-line); padding-top: 8px; margin-top: 3px; }
+#check .pass { color: #8fd694; font-weight: 600; }
+#check .fail { color: #f08a7e; font-weight: 600; }
+#check .err { color: #f0a79d; }
+#check .dim { color: var(--ui-dim); }
+#check div { overflow-wrap: anywhere; }
+
+/* ---- pins (positioned by info.js: the pin's origin is the anchor point) */
+.ui-pins { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.ui-pin {
+  position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; margin: 0;
+  font: calc(13px * var(--ui-scale)) / 1.2 var(--ui-font); color: var(--ui-ink);
+  background: none; border: 0; cursor: pointer; transform-origin: 0 0; transition: opacity 0.2s;
+}
+.ui-pin-dot {
+  position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; pointer-events: auto;
+  background: rgb(22 19 16 / 75%); border: 2px solid var(--ui-gold); border-radius: 50%;
+  box-shadow: 0 0 0 3px rgb(0 0 0 / 22%);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.ui-pin-dot::after { content: ''; position: absolute; inset: 3px; background: var(--ui-gold); border-radius: 50%; }
+/* behind a wall or a roof: a hollow dashed ring (hover or focus still names it) */
+.ui-pin.is-behind .ui-pin-dot { border-style: dashed; background: rgb(22 19 16 / 45%); }
+.ui-pin.is-behind .ui-pin-dot::after { opacity: 0.35; }
+.ui-pin--hotspot .ui-pin-dot { border-color: #f4ede0; }
+.ui-pin--hotspot .ui-pin-dot::after { background: #f4ede0; inset: 3.5px; }
+.ui-pin-label {
+  position: absolute; left: 11px; top: -0.75em; display: none; padding: 0.2em 0.55em; white-space: nowrap; pointer-events: auto;
+  background: rgb(22 19 16 / 78%); border: 1px solid var(--ui-gold-soft); border-radius: 999px;
+}
+.ui-pin.has-label .ui-pin-label { display: block; }
+.ui-pin:hover .ui-pin-dot, .ui-pin.is-hot .ui-pin-dot, .ui-pin:focus-visible .ui-pin-dot {
+  transform: scale(1.3); box-shadow: 0 0 0 3px rgb(0 0 0 / 22%), 0 0 12px 2px rgb(230 192 99 / 70%);
+}
+.ui-pin:hover .ui-pin-label, .ui-pin.is-hot .ui-pin-label, .ui-pin:focus-visible .ui-pin-label { display: block; border-color: rgb(230 192 99 / 60%); }
+.ui-pin:focus-visible { outline: none; }
+/* the prompt (hover) or the card (open) speaks for the pin: its own label steps aside */
+.ui-pin.is-hot .ui-pin-label, .ui-pin.is-open .ui-pin-label { display: none !important; }
+
+/* ---- the hover / aim prompt */
+.ui-prompt {
+  position: absolute; left: 0; top: 0; z-index: 4; display: flex; align-items: center; gap: 0.6em;
+  padding: 0.35em 0.45em 0.35em 0.75em; font: calc(12.5px * var(--ui-scale)) / 1.3 var(--ui-font); color: var(--ui-ink); white-space: nowrap;
+  background: rgb(22 19 16 / 85%); border: 1px solid rgb(230 192 99 / 40%); border-radius: 999px; pointer-events: none;
+}
+.ui-prompt strong { font-weight: 600; }
+.ui-prompt-key { padding: 0.1em 0.55em; font-size: 0.9em; font-weight: 600; color: #1d1710; background: var(--ui-gold); border-radius: 999px; }
+.ui-prompt.is-walk { left: 50%; top: calc(50% + 22px); transform: translateX(-50%); }
+
+/* ---- the info card and its leader line */
+#ui-leader { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#ui-leader line { stroke: var(--ui-gold); stroke-width: 1.5; stroke-opacity: 0.85; }
+#ui-leader circle { fill: var(--ui-gold); stroke: rgb(22 19 16 / 80%); stroke-width: 2; }
+.ui-card {
+  position: absolute; left: 0; top: 0; z-index: 5; width: 320px; max-width: calc(100% - 24px);
+  padding: 0.95em 1.1em 0.9em; font-size: calc(14px * var(--ui-scale)); line-height: 1.5;
+  background: var(--ui-bg-solid); outline: none; animation: ui-card-in 0.16s ease-out;
+}
+.ui-card:focus-visible { box-shadow: 0 8px 28px rgb(0 0 0 / 35%), 0 0 0 2px rgb(230 192 99 / 55%); }
+@keyframes ui-card-in { from { opacity: 0; } to { opacity: 1; } }
+.ui-chip { display: inline-block; margin-bottom: 0.35em; font-size: 0.74em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ui-gold); }
+.ui-card-title { margin: 0 1.6em 0 0; font: 600 1.25em/1.25 var(--ui-serif); color: #faf3e3; }
+.ui-card-origin { margin: 0.3em 0 0; font-size: 0.86em; color: var(--ui-dim); }
+.ui-card-summary { margin: 0.6em 0 0; color: #e9e2d4; }
+.ui-card-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5em; margin-top: 0.85em; }
+.ui-card-keys { font-size: 0.78em; color: var(--ui-dim); }
+.ui-card-close {
+  position: absolute; top: 0.7em; right: 0.7em; width: 26px; height: 26px; font-size: 17px; line-height: 1;
+  color: var(--ui-dim); cursor: pointer; background: none; border: 1px solid var(--ui-line); border-radius: 50%;
+}
+.ui-card-close:hover { color: #fff; border-color: rgb(230 192 99 / 40%); }
+.ui-card-close:focus-visible { outline: 2px solid var(--ui-gold); outline-offset: 2px; }
+
+/* ---- narrow windows: the bar keeps its icons, the help line goes */
+@media (max-width: 760px) {
+  .ui-room { top: var(--ui-room-top, 56px); right: auto; left: 12px; }
+  .ui-map { top: var(--ui-room-top, 56px); width: 132px; }
+  .ui-bar .ui-label, .ui-mode kbd, .ui-persp kbd { display: none; }
+  .ui-help { display: none; }
+  .ui-card { width: 280px; }
+}
+/* a phone: the card is a sheet along the bottom (info.js sets .is-sheet), the key hints are for keyboards */
+@media (max-width: 520px) {
+  .ui-persp button[aria-pressed="false"] { display: none; }   /* one button, tapping it cycles the perspective */
+  .ui-card { width: calc(100% - 24px); }
+  .ui-settings { top: 52px; left: 8px; right: 8px; width: auto; max-width: none; }
+}
+@media (hover: none) { .ui-card-keys { display: none; } }
+
+/* ---- touch controls (touch.js): a stick on the left, jump and run on the right, shown while walking on a touch screen */
+.ui-touch { position: absolute; inset: 0; z-index: 4; pointer-events: none; touch-action: none; }
+.ui-stick {
+  position: absolute; left: 24px; bottom: 32px; width: 132px; height: 132px; pointer-events: auto; touch-action: none;
+  background: rgb(22 19 16 / 45%); border: 1px solid rgb(230 192 99 / 35%); border-radius: 50%;
+}
+.ui-stick-knob {
+  position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+  background: rgb(230 192 99 / 55%); border: 1px solid rgb(255 246 223 / 60%);
+}
+.ui-touch-btn {
+  position: absolute; right: 24px; width: 68px; height: 68px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none;
+  display: grid; place-items: center; font: 600 13px var(--ui-font); color: var(--ui-ink);
+  background: rgb(22 19 16 / 55%); border: 1px solid rgb(230 192 99 / 40%); border-radius: 50%;
+}
+.ui-touch-btn.is-on, .ui-touch-btn:active { color: #1d1710; background: var(--ui-gold); }
+#ui-touch-jump { bottom: 44px; }
+#ui-touch-run { bottom: 124px; width: 56px; height: 56px; right: 30px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-card, .ui-room, .ui-help, .ui-pin, .ui-pin-dot, .ui-switch, .ui-switch::after { animation: none; transition: none; }
+}

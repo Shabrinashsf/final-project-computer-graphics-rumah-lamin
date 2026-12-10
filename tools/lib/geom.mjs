@@ -1,3 +1,7 @@
+// [RINGKASAN] PUSTAKA PEMBANGUN BENTUK yang dipakai semua generator: bahan bersama (MAT), kotak (box, boxFromMin), silinder,
+// balok miring (beam), panel permukaan, UV per meter (meterUVs, supaya tekstur kayu tidak melar), anchor (titik sambung),
+// collider (kotak tabrakan, mesh bernama col_*), penggabung mesh (merge), dan penyederhana segitiga (simplify, MeshoptSimplifier).
+// Catatan teknis (Inggris) di bawah.
 // Shared building blocks for component generators.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -35,7 +39,7 @@ export const MAT = {
   // Wood, one texture per surface (made by tools/process-textures.py from resource/textures-raw)
   kayuLantai: mat('Kayu_Lantai', 'eksterior/kayu_lantai.jpg', 0xc9bcb0, 1, { normal: 'eksterior/kayu_lantai_n.jpg', mr: 'eksterior/kayu_lantai_mr.jpg', tile: 0.8 }), // deck, stair treads (jati, toned down: the raw texture reads orange)
   kayuTiang: mat('Kayu_Tiang', 'eksterior/kayu_tiang.jpg', 0xffffff, 1, { mr: 'eksterior/kayu_tiang_mr.jpg', tile: 0.6 }),   // pillars, support posts, stair logs (mahoni)
-  kayuDinding: mat('Kayu_Dinding', 'eksterior/kayu_dinding.jpg', 0xffffff, 0.9, { tile: 1.5 }),                              // wall cores, frames, railing wood
+  kayuDinding: mat('Kayu_Dinding', 'eksterior/kayu_dinding.jpg', 0xffffff, 0.9, { normal: 'eksterior/kayu_dinding_n.jpg', tile: 1.5 }),                              // wall cores, frames, railing wood
   kayuRangka: mat('Kayu_Rangka', 'interior/kayu_rangka.jpg', 0xffffff, 0.9, { tile: 1.0 }),                                  // roof frame
   // the glowing core of a hanging lantern (lampu gantung): warm emissive light
   lampuCahaya: glow('Lampu_Cahaya', 0xffc46b, 4),

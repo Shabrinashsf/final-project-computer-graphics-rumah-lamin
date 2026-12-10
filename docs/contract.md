@@ -68,8 +68,7 @@ Two ways to deliver an area:
 `npm run gen` regenerates every generated part (exterior, interior, roof and statue placeholders) and then
 the four models. `tanah.glb` is a delivered model and is never overwritten. The exterior
 generator is split per part: `tools/generate/eksterior.mjs` (deck, walls, railing, usei posts),
-`eksterior-tiang.mjs` (plain and carved pillars) and `eksterior-tangga.mjs` (stairs). `tools/legacy/exterior-v1.mjs` is the generator of the very first layout
-and is kept for reference only.
+`eksterior-tiang.mjs` (plain and carved pillars) and `eksterior-tangga.mjs` (stairs).
 
 ### Textures
 
@@ -110,6 +109,13 @@ traditional gable layout: wall plates, tie beams, a kuda-kuda every 2.5 m (two p
 a king post, two struts), two purlins (gording) per slope and the ridge beam (bubungan). There are
 no common rafters, collar ties or wind braces: the purlin and ridge-beam tops lie on the roof
 plane and carry the roof directly.
+
+The gable ends are closed with plank panels (tebeng, `rangka*_tebeng`, wall-plank material, 5 cm
+thick, top 1 cm under the roof plane): the main roof at x ±15.12 (wall top to roof), the atang at
+world z -15.12 (x ±2.6), the usei kiri/kanan at x ±15.12 from the front wall to the front post
+row (the eave overhang stays open), and the raised usei tengah at x ±7.62, only the 0.5 m band
+between the side roofs and the raised roof. The outer faces stand 2 cm proud of the wall plates
+(outer face 15.1) so the two never share a plane (z-fighting).
 
 The usei roof is three gables in a `_ - _` layout: kiri and kanan at the same level as the
 main roof, tengah (over the tilong, x ±7.5) 0.5 m higher on short posts.
@@ -207,7 +213,7 @@ childWorld = parentWorld × parentAnchor × rotY(attach.rotationY) × inverse(ch
 | Inner walls | `dinding_dalam` at x = ±7 (z -10 … 0, y 1.8 … 4.8), each with a 0.85 m opening at z = -5 |
 | Openings | doors at x = ±6.25 in the front wall (0.85 × 1.8); the middle of the front wall (facing the usei) is closed; doorway x = 0 into the atang. No windows. Door leaves (`pintu_depan_kiri` / `_kanan`, `pintu_atang`): four vertical planks (4 / 3.4 cm), two ledges and a brace, 0.83 × 1.78 m, standing open 100° inward (-z: into the house; the atang door into the atang), hinged on the jamb nearer the inner wall (front) and on the -x jamb (atang); each has a thin collider `col_pintu_*` round the open leaf; about 0.8 m of each doorway stays free |
 | Support posts | one asset (`tiang_penyangga`), plain wood, every carving modelled in 3D, after the joglo references `docs/design/referensi-umpak-joglo.png` (preview `pratinjau-tiang-penyangga.png`), y 1.8 … 4.8: umpak 0.42 m (plinth with a leaf frieze, a bulging rounded-square body, three stepped mouldings; 0.54 m wide); carved foot up to 1.2 m, level with the railing panel (sleeve 0.26 m with a pointed panel on each face: rim, central flower, stem, two tiers of paired scrolls, leaves, crown; the relief stands ~4 cm proud of the mahoni ground and is cut in the lighter jati (`Kayu_Lantai`), so it reads by colour as well as depth, day and night, and it casts shadows); straight plain square shaft 0.22 m; neck and bearing plate; four plain polished curved brackets (nodes `tiang_penyangga_siku_px/_nx/_pz/_nz`, one shared mesh turned per side; preview `pratinjau-siku.png`), 16 cm thick: a 12 cm arm under the beam, a 10 cm curved band from the shaft up to the arm with an open sliver between them, a 10 × 26 cm hanging tip with a rounded end, all edges rounded; reach 0.78 m, 0.6 m deep. Lamp hooks `anchor_lampu_px` / `_nx` at the bottom of the left and right tips (±0.73, 2.74, 0). Placed: 2 in the tilong (x ±2.5) and 1 in the middle of each dalam amin (x ±11), all at z = -5 (4 brackets); 4 in the usei at z = 3.35 (the middle row), x = -12.5, -5, 5, 12.5 (4 brackets); 8 on the usei front row at z = 6.7, x = ±15, ±12.5, ±7.5, ±2.5 (brackets along x only; the corner posts only the inward one). Every post stands over a deck pillar. The usei railing follows the post profile: bottom rail into the umpak, panel into the carved foot, top rail into the shaft |
-| Lamps (lampu) | hanging lantern, design B (`docs/design/rancangan-lampu-gantung.png`): hexagonal, Ø 0.43 m, 0.56 m from hook to tassel, mahoni wood with pierced panels around a glowing emissive core (`Lampu_Cahaya`, KHR_materials_emissive_strength). 16 hang from the left/right bracket tips of the 4-bracket posts (tilong, dalam amin, middle usei row); the atang has no posts, so one hangs from a 26 cm cord under its middle tie beam (z -12.5), at the same hook height (world y 4.54). Lowest point 2.18 m above the deck. `anchor_cahaya` (lamp centre) is where the viewer puts a warm point light (60 cd at night, 6 cd by day, 10 m); the lamps in the tilong and dalam amin cast shadows, the usei and atang lamps do not. Lanterns themselves cast no shadow. `lampu_*`/`tiang_penyangga_*` is an allowed overlap (the lantern hangs inside the bracket's bounding box, under its open curve) |
+| Lamps (lampu) | hanging lantern, design B (`docs/design/rancangan-lampu-gantung.png`): hexagonal, Ø 0.43 m, 0.56 m from hook to tassel, mahoni wood with pierced panels around a glowing emissive core (`Lampu_Cahaya`, KHR_materials_emissive_strength). 16 hang from the left/right bracket tips of the 4-bracket posts (tilong, dalam amin, middle usei row); the atang has no posts, so one hangs from a 26 cm cord under its middle tie beam (z -12.5), at the same hook height (world y 4.54). Lowest point 2.18 m above the deck. One collider box round each lantern (`col_lampu`). `anchor_cahaya` (lamp centre) is where the viewer puts a warm point light (38 cd at night, 5 cd by day, 7 m); the lamps in the tilong and dalam amin cast shadows, the usei and atang lamps do not. Lanterns themselves cast no shadow. `lampu_*`/`tiang_penyangga_*` is an allowed overlap (the lantern hangs inside the bracket's bounding box, under its open curve) |
 | Roof frame | wall plates y 4.8 … 5.0; kuda-kuda every 2.5 m; two purlins per slope, no common rafters; main ridge at z -5, atang ridge along z, usei ridges at z 3.85; usei tengah frame raised 0.5 m |
 | Usei (veranda) | z 0 … 7; 8 support posts (`tiang_penyangga_depan_*`) at z 6.7, x ±15, ±12.5, ±7.5, ±2.5, y 1.8 … 4.8. Railing 1.3 m high (1.08 + 20 %, rounded): bottom rail 0 … 0.1, railing wall with motif tiles 0.1 … 1.2, top rail 1.2 … 1.3, post caps to 1.36 (y up to 3.16) stands on the post line z 6.7 and runs from post to post (rail ends butt into the posts; `pagar`/`tiang_penyangga_depan_*` is an allowed overlap). Each stair bay has an opening between two newel posts at stair x ± 0.73. Side railings on x = ±15 from the front wall face (z 0.1, end post against the wall) to the corner post, with a middle post over the middle pillar row (z 3.35) |
 | Stairs | 1.3 × 2.28 m (floor plan), at the front corners x = ±13.75 (midway between deck pillars), from deck edge z = 7 out to z 9.28, top at y 1.8, foot at y 0. 9 steps (rise 0.18, run 0.253). Visible geometry within x ±0.85 of the stair centre. Handrails (x ± 0.73) start inside the railing's newel posts and end on a foot post on the ground; their posts are lapped onto the log stringers. Log feet are set up to 0.25 m into the ground (allowed overlap) |
@@ -242,15 +248,22 @@ file and rerun `npm run gen` to change the motif; colours get their names from t
 
 HUD options: **Night** (dark sky, dim blue moon, exposure 1.3), **Lamps on** (lamp lights and glowing cores),
 **Lamp shadows**. URL options for demos and screenshots: `?night`, `?placeholders=0`, `?lamps=0`,
-`?lampshadows=0`, `?shadowzones=tilong,amin`, `?cam=x,y,z&look=x,y,z`. Lamps light at full strength (50 cd per lantern)
+`?lampshadows=0`, `?shadowzones=tilong,amin`, `?cam=x,y,z&look=x,y,z`. Lamps light at full strength (38 cd per lantern)
 at night only; by day they keep a faint glow (5 cd).
 
-Every lantern glows (emissive core), but in a forward renderer each real light costs every pixel, so the 18
-lanterns share **8 lights**, one per room half, at the centroid of their lanterns with the summed intensity
-(tilong kiri/kanan, amin kiri/kanan, usei kiri/kanan/tengah, atang; positions from the `anchor_cahaya` nodes of the
-lampu instances, `src/viewer/lamps.js`). The closed rooms' lights (5) cast shadows by default, the open usei's 3 do not (a point-light shadow is six
-extra depth renders and five more texture reads per pixel, so the governor turns them off if frames get slow); they also keep each
-room's light from leaking through the walls. Pick rooms: `?shadowzones=tilong,amin`. One lantern hangs under the raised middle tie beam of the usei (`anchor_lampu_usei`, x 0, z 3.35; its own light `cahaya_usei_tengah`). The house is static, so the sun's and
+Every lantern glows (emissive core) and has its **own light**: 18 point lights, each a child of its lantern's
+`anchor_cahaya` node (the light sits in the lantern and follows it when the lantern is moved), 38 cd at night, 5 cd by
+day, fading to 0 at 7 m. Every lantern of a closed room (tilong, amin, atang; 9 in all) casts a static shadow map, the
+open usei's do not (`LAMP.allShadows`, `LAMP.shadowZones`). Lighting and shadows do not depend on where the visitor
+is: nothing is switched on or off by distance. The costly part is the 9 point-light shadow maps (6 depth renders each
+whenever one is redrawn, and 9 more texture reads per pixel), so if frames get slow the governor first switches to the pool below, then drops lamp shadows, then lowers the resolution.
+Cheaper tier, used only when the visitor asks (quality "Rendah", `?pool=1`) or when the governor needs it: a **pool** of 4 real lights, 2 with shadows (`src/viewer/lamp-pool.js`), moved
+to the lanterns nearest to the visitor (eye in first person and spectator, body in third, orbit target in orbit),
+fading out / in (0.35 s) when they change lantern, with hysteresis and a constant light count so shaders are never
+recompiled. The lanterns far from the visitor are then not lit (their emissive core still glows). `?merge=1` shares one
+light per room half at the centroid of its lanterns (cheapest, not in a lantern). `?pool=0` forces per-lantern lights.
+`?matrix=R` benchmarks the modes.
+One lantern hangs under the raised middle tie beam of the usei (`anchor_lampu_usei`, x 0, z 3.35). The house is static, so the sun's and
 the lamps' shadow maps are rendered once and again only when the visible geometry or the lights change; only the
 walk-mode flashlight updates its shadow every frame.
 
@@ -335,7 +348,11 @@ only a 512 px colour texture (no normal / roughness maps), the small pieces cast
 | `chair` | 0.56 x 0.55, 1.17 high | 1 at the desk (x 10.2, z -1.72), on the mat, facing the desk |
 
 The aisle from the doorway to the post (z -4.4 … -5.6) and a 1.5 m walk between the beds' feet and the post stay clear (a test checks the aisle).
-`?noroof` hides the roofs to look into the rooms from above.
+`?noroof` hides the roofs to look into the rooms from above. `?noload` skips the loading screen. `?touch=1` shows the touch controls on a desktop.
+
+Touch screens (`src/ui/touch.js`, built when `pointer: coarse` or `?touch=1`): walk mode has no pointer lock; a stick (move, pushed to the rim runs), Lompat (jump, "up" for the spectator), Lari (run toggle) and a one-finger drag on the 3D view (look). The mode chip in the bar is a button (also F). The info card is a bottom sheet at 520 px wide or less (moving the stick closes it). Visitor bar buttons: Pandangan awal (orbit only, R), Bantuan (H, shows the help line again), Layar penuh (G, only where the browser allows it). While walking, the room chip (top right, `src/ui/rooms.js`) names the room, "Klik layar untuk mulai berjalan" shows until the mouse is captured, Esc opens the settings with a "Jalan dijeda" note, and a notice appears at the bottom when the quality governor lowers quality. On a phone the perspective button shows only the current one (tap = next). Pins do not show under the bar, the help line or the room chip. Hotspots can carry `fakta`, `fungsi`, `makna`, `bagian`, `penempatan`, `sumber`, `draft` (the full panel shows them like a collection piece). Mini-map (`src/ui/minimap.js`, plan in `ROOM_RECTS` of `rooms.js`, setting "Denah kecil", key M): the floor plan with the visitor's room lit and an arrow for position and heading. Room texts (usei, dalam amin, tilong, atang) are in the hotspot JSONs with sources (`sumber`); the atang text is still marked `draft` (its shared-kitchen detail comes from a source seen only in search results). Names: the visitor's "dalam amin" is the middle room and the two "tilong" the sides; the source journal calls the bedrooms "tilung" inside the "dalem amin". Keyboard flow was run over CDP (Tab order, Enter on a pin focuses the card, Esc returns focus, H, I, F, M, V). Pin titles that would overlap another title or pin are dropped (`placeLabels` in `items.js`); a pin behind a wall or roof has a dashed ring.
+
+Loading screen: markup and critical CSS are in `index.html` (so it shows before the bundle), driven by `src/ui/loading.js` (`set(fraction, label)`, `done()`): the shield logo (`public/favicon.svg`) fills from the bottom as the stages of `load()` complete (model download 0-55 %, assembly, shaders, warm-up frame); it fades out after the first real frame, at least 0.6 s after the page opened.
 
 The middle room (the "dalam amin") is a small museum. 7 `display_table` pieces (0.74 x 0.43 m, 0.85 m high: the raw model scaled up 20 %), all 1.24 m apart (a 0.5 m gap):
 one row of 3 exactly between the two support posts (x -1.24, 0, 1.24, z -5) and 4 against the front wall (the wall to the usei, z -0.37, facing the room) in two pairs
@@ -349,6 +366,7 @@ The collection (`tools/generate/koleksi.mjs`, raw models in `parts/interior/raw/
 - the back wall of the dalam amin (the wall to the atang, doorway at x 0; pieces at z -9.92 facing the room): on each side of the doorway a `mandau` (x ±1.6, the one nearest the door, leaning its top towards it),
   a `topeng_hudoq` mask (x ±2.8) and a `paddle` (x ±4.0, 1.65 m, hung upright with the blade down; its principal axes found by PCA, double-sided: the blade is a single sheet), mirrored about x 0.
 - the usei side of the front wall: a `gong` on each side of the middle piece, in the pattern tile between the door (x ±5.82) and the shield (x ±1.94): x ±3.88, z 0.62, 1.1 m from the door and 0.8 m from the shield and two `sapek_rebah` lying on the floor in front of the middle of the wall
+- walking: every piece standing on the floor has colliders that follow its shape (`col_<part>_NN`, up to 12 boxes made by `tools/lib/shape-collider.mjs`: the triangles are sampled into x/z columns, the heights merged into runs, equal runs merged into rectangles, so the frame of a bed, its mattress and its headboard are separate boxes and a visitor stands at the real height; `?colliders` shows them): the furniture (beds, cabinets, chests, desk, chair, display tables), the benches, the gongs, and the lying sapeks (one box at least 0.4 m high, so a visitor does not step onto them). Table-top pieces (`gucci`, `engge`, `ambinan`, `skull`, `set_tato`), wall hangings and the `mat` have none (they sit on a table or the wall, or are walked over).
   (x ±1, z 1.05, end to end, necks outwards: the second is the first turned 180°), a good metre out from the wall so a person can walk between them (`TATA_USEI`, anchors `anchor_<part>_usei_NN`);
 - on each partition wall (x ±7, the dalam amin side), in front of the segment towards the usei (z -2.4), one `tameng_dinding` shield.
 
@@ -359,7 +377,7 @@ The pieces on display (every component in `tools/generate/koleksi.mjs`) show the
 (`judul`, `kategori`, `asal`, `ringkasan`, `fungsi`, `makna`, `bagian: [{ nama, arti }]` under the heading `bagianJudul`, `fakta: [{ label, isi }]`, `penempatan`, `sumber: [{ judul, url? }]`, `draft`), `alias` maps several components to one entry (the two
 mandau variants, the three sapek variants, the hung tameng). `draft: true` marks text still to be checked and completed (the panel says so). The texts are written from the
 sources listed with each entry (rewritten, not copied); a finished entry (`draft: false`) must name its sources (a test checks it). A piece is found with a ray against its box (the part's mesh bounds times the instance matrix, `src/viewer/koleksi.js`), so GPU
-instancing does not matter. `?koleksi=<instance id>` opens a panel at start (e.g. `?koleksi=tameng_dinding_tengah_01`).
+instancing does not matter. `?koleksi=<instance id>` opens a panel at start (e.g. `?koleksi=tameng_dinding_tengah_01`). The mandau and the hudoq mask above each front door are part of the wall, not instances: the viewer finds them by their group names (`hudoq_<k>`, `mandau_<k>_kiri|kanan`, `assemble.js` `decor`) and gives them the `mandau` / `topeng_hudoq` entries; they have colliders that follow their shape (`pola.mjs`).
 
 ## Collection info panel
 
@@ -368,4 +386,4 @@ The pieces on display (every component in `tools/generate/koleksi.mjs`) show the
 (`judul`, `kategori`, `asal`, `ringkasan`, `fungsi`, `makna`, `bagian: [{ nama, arti }]` under the heading `bagianJudul`, `fakta: [{ label, isi }]`, `penempatan`, `sumber: [{ judul, url? }]`, `draft`), `alias` maps several components to one entry (the two
 mandau variants, the three sapek variants, the hung tameng). `draft: true` marks text still to be checked and completed (the panel says so). The texts are written from the
 sources listed with each entry (rewritten, not copied); a finished entry (`draft: false`) must name its sources (a test checks it). A piece is found with a ray against its box (the part's mesh bounds times the instance matrix, `src/viewer/koleksi.js`), so GPU
-instancing does not matter. `?koleksi=<instance id>` opens a panel at start (e.g. `?koleksi=tameng_dinding_tengah_01`).
+instancing does not matter. `?koleksi=<instance id>` opens a panel at start (e.g. `?koleksi=tameng_dinding_tengah_01`). The mandau and the hudoq mask above each front door are part of the wall, not instances: the viewer finds them by their group names (`hudoq_<k>`, `mandau_<k>_kiri|kanan`, `assemble.js` `decor`) and gives them the `mandau` / `topeng_hudoq` entries; they have colliders that follow their shape (`pola.mjs`).

@@ -1,11 +1,11 @@
-// Frame-time governor. The viewer cannot know how fast the visitor's GPU is, so it watches the
-// time between rendered frames and, when the average stays too long, steps the quality down once
-// per window, in the order of `steps` (the biggest saving first). It never steps back up: the
-// visitor can switch things on again in the HUD.
+// PENGATUR KUALITAS OTOMATIS (governor). Viewer tak tahu secepat apa GPU pengunjung, jadi ia memantau selang waktu
+// antar frame yang digambar; bila rata-ratanya terlalu lama, kualitas diturunkan satu langkah per jendela waktu,
+// menurut urutan `steps` (penghematan terbesar dulu). Ia tidak pernah naik lagi: pengunjung bisa menyalakannya kembali.
+// Langkah-langkahnya didefinisikan di quality.js.
 //
 // steps: [{ name, applicable(): boolean, apply(): void }]
-// tick(ms) is called with the time since the previous *rendered* frame, only while the scene is
-// being rendered continuously (orbiting, walking). Returns { step, avg } when a step was applied.
+// tick(ms) dipanggil dengan selang sejak frame yang digambar sebelumnya, hanya saat adegan digambar terus
+// (orbit, jalan). Mengembalikan { step, avg } bila satu langkah diterapkan.
 export function createGovernor(steps, { slowMs = 33, window = 60, warmup = 180, ignoreAbove = 250 } = {}) {
   let frames = 0, acc = 0, n = 0, next = 0;
   return {

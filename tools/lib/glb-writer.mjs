@@ -1,3 +1,6 @@
+// [RINGKASAN] Penulis GLB: mengubah pohon Object3D Three.js (hasil generator) menjadi file .glb (glTF biner): hierarki node,
+// mesh, material PBR (warna dasar, kekasaran, emissive), tekstur PNG/JPEG yang dibenamkan.
+// Catatan teknis (Inggris) di bawah.
 // Minimal GLB writer for Node. Converts a three.js Object3D tree into a binary glTF file.
 // Supports: node hierarchy + TRS, meshes (one material each), PBR base colour,
 // embedded PNG/JPEG textures (material.userData.texture = '<area>/<file>' in public/textures).

@@ -1,4 +1,4 @@
-// Renders the assembly check into the HUD (textContent only).
+// Menampilkan hasil pemeriksaan perakitan (assembly/check.js) di panel dev. Hanya teks (textContent).
 import { checkAssembly } from '../assembly/check.js';
 
 function line(parent, text, cls) {

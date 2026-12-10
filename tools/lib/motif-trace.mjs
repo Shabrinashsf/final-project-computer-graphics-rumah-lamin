@@ -1,3 +1,6 @@
+// [RINGKASAN] Mengubah motif pagar (model SketchUp ~95.000 segitiga) menjadi aset ringan: menggambar motif ke bitmap, menelusuri tepi
+// tiap warna (marching squares), menyederhanakannya (Douglas-Peucker), lalu mengekstrusi (ExtrudeGeometry).
+// Catatan teknis (Inggris) di bawah.
 // Turns the railing motif GLB delivered from SketchUp (parts/eksterior/raw/pagar-motif.glb:
 // ~95 000 triangles, vertex colours, a thin openwork plate) into a light 3D asset: one geometry per
 // colour, a few thousand triangles, all copies sharing it.

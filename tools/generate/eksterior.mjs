@@ -1,3 +1,8 @@
+// [RINGKASAN] ASET: lantai (dek), dinding luar, pagar usei, dan perakitan eksterior (tiang dan tangga di file lain).
+// Dibuat dengan Three.js di Node: BoxGeometry lewat helper geom.mjs, dinding dengan lubang pintu oleh walls.mjs,
+// tekstur kayu diberi UV per meter (meterUVs), lalu diekspor jadi GLB oleh glb-writer.mjs.
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // Generates the exterior parts that follow the front layout of the reference Lamin:
 // lantai (deck), tiang / tiang_ukir (deck pillars, see eksterior-tiang.mjs), dinding_luar (outer
 // walls), pagar (usei railing) and tangga (stairs, see eksterior-tangga.mjs).

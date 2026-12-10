@@ -1,12 +1,12 @@
-// Anchor-based assembly solver. Pure: shared by the browser viewer and the Node checker.
+// PENYELESAI PERAKITAN BERBASIS ANCHOR. Murni: dipakai bersama oleh viewer di browser dan pemeriksa di Node.
+// Tiap bagian punya titik sambung bernama (anchor_*); manifest.json menyebut anchor mana ditempel ke anchor mana,
+// dan penyelesai ini menghitung matriks dunia tiap instance dari rantai tempelan itu.
 //
-// anchorsByComponent: { [componentName]: { [anchorName]: Matrix4 } }   (component-local)
-// manifest.instances: [{ id, component, attach?: { anchor, to: 'parentId.anchorName', rotationY? },
-//                        position?: [x,y,z], rotationY?, hide?: [top-level node names] }]
-// `hide` is passed through: the model build leaves those nodes of the component out (e.g. the
-// brackets of a support post that would stick out of the house).
-// A '*' in attach.to expands into one instance per matching parent anchor; the matched
-// part is appended to the id (tiang + anchor_tiang_03 -> tiang_03).
+// anchorsByComponent: { [komponen]: { [namaAnchor]: Matrix4 } }   (lokal komponen)
+// manifest.instances: [{ id, component, attach?: { anchor, to: 'idInduk.namaAnchor', rotationY? },
+//                        position?: [x,y,z], rotationY?, hide?: [nama node tingkat atas] }]
+// `hide` diteruskan: build model menghilangkan node itu dari komponen (mis. braket tiang yang menonjol keluar rumah).
+// '*' pada attach.to diperluas menjadi satu instance per anchor induk yang cocok (tiang + anchor_tiang_03 -> tiang_03).
 import { MathUtils, Matrix4 } from 'three';
 
 function rotY(deg = 0) {

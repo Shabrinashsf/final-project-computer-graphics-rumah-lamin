@@ -264,6 +264,9 @@ function walk(start, input, seconds) {
   return { s, maxY };
 }
 
+// z where a player walking towards -z along x (radius 0.3) first meets the shape colliders of an instance (the highest max.z among the boxes in its lane)
+const laneStop = (id, prefix, x) => Math.max(...colliderBoxes(id, prefix).map((c) => c.box).filter((b) => b.max.x > x - 0.3 && b.min.x < x + 0.3 && b.max.y > 1.8 + 0.35).map((b) => b.max.z)) + 0.3;
+
 test('walk: each staircase climbs from the ground onto the deck', () => {
   for (const x of [-13.75, 13.75]) {
     const { s } = walk({ x, y: 0, z: 12 }, { forward: 1 }, 3.2);
@@ -275,7 +278,8 @@ test('walk: each staircase climbs from the ground onto the deck', () => {
 test('walk: from the usei through the left door into the dalam amin, to the back wall', () => {
   const { s } = walk({ x: -6.25, y: 1.8, z: 5 }, { forward: 1 }, 6);
   near(s.position.y, 1.8, 'floor height');
-  near(s.position.z, -9.94 + 0.3, 'stopped at back wall inner face + radius');
+  // the gong in the back corner (x -5.95) stands in the way: the player stops at its collider
+  near(s.position.z, laneStop('gong_tengah_01', 'col_gong', -6.25), 'stopped at the gong in the back corner');
 });
 
 test('walk: back opening (x 0) leads into the atang annex', () => {
@@ -285,8 +289,17 @@ test('walk: back opening (x 0) leads into the atang annex', () => {
 });
 
 test('walk: front wall blocks at the pamen matai window (x 0, sill 0.6 m)', () => {
-  const { s } = walk({ x: 0, y: 1.8, z: 2 }, { forward: 1 }, 2);
+  const { s } = walk({ x: 0, y: 1.8, z: 0.7 }, { forward: 1 }, 2);   // behind the two lying sapeks (they stand between x ±0.2 … ±1.8 at z ≈ 1)
   near(s.position.z, 0.06 + 0.3, 'stopped at front wall');
+});
+
+test('walk: the gongs and the lying sapeks block the way (a lying sapek is too low to step onto, so its collider is at least 0.4 m)', () => {
+  const g = walk({ x: -3.88, y: 1.8, z: 3 }, { forward: 1 }, 3);
+  near(g.s.position.z, laneStop('gong_usei_01', 'col_gong', -3.88), 'stopped at the usei gong');
+  near(g.s.position.y, 1.8, 'did not climb the gong');
+  const sp = walk({ x: -1.0, y: 1.8, z: 3 }, { forward: 1 }, 3);
+  assert.ok(sp.s.position.z > 1.0, `blocked by the sapek (z ${sp.s.position.z})`);
+  near(sp.s.position.y, 1.8, 'did not climb the sapek');
 });
 
 test('walk: front wall blocks where there is no door', () => {
@@ -635,7 +648,7 @@ test('doors: three plank leaves stand open inward at their hinge jamb, with a co
 test('walk: through the right front door as well (the open leaf does not block it)', () => {
   const { s } = walk({ x: 6.25, y: 1.8, z: 5 }, { forward: 1 }, 6);
   near(s.position.y, 1.8, 'floor height');
-  near(s.position.z, -9.94 + 0.3, 'stopped at back wall inner face + radius');
+  near(s.position.z, laneStop('gong_tengah_02', 'col_gong', 6.25), 'stopped at the gong in the back corner');
 });
 
 // ---- Furniture of the two side rooms (tools/generate/tata-ruang.mjs) ----
@@ -781,5 +794,19 @@ test('collection: the usei side of the front wall has a gong either side of the 
   for (const [id, sign] of [['tameng_dinding_tengah_03', 1], ['tameng_dinding_tengah_04', -1]]) {
     near(pos(byId[id].matrix).x, sign * 6.93, `${id} on the partition wall`);
     assert.ok(new Vector3(0, 0, 1).transformDirection(byId[id].matrix).distanceTo(new Vector3(-sign, 0, 0)) < 1e-6, `${id} faces the middle room`);
+  }
+});
+
+// ---- A visitor cannot climb a support post: jumping at it never leaves them standing on a ledge up the post ----
+test('walk: jumping at a support post does not leave the visitor standing on its carved foot', () => {
+  for (const [x0, z0, yaw] of [[-6.5, 3.35, -Math.PI / 2], [-5, 2.2, 0], [-3.5, 3.35, Math.PI / 2]]) {
+    let s = createPlayerState({ x: x0, y: 1.8, z: z0 });
+    let rest = 0;
+    for (let n = 0; n < 300; n++) {
+      const t = n / 60;
+      s = stepPlayer(s, { forward: t > 0.5 && t < 1.6 ? 1 : 0, right: 0, jump: n % 40 === 10, run: false, yaw }, colliders, 1 / 60);
+      if (s.onGround) rest = Math.max(rest, s.position.y - 1.8);
+    }
+    assert.ok(rest <= 0.43, `stood ${rest.toFixed(2)} m up the post from (${x0}, ${z0}); only its 0.42 m plinth may be stood on`);
   }
 });

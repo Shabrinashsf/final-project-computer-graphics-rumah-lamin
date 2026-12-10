@@ -1,3 +1,6 @@
+// [RINGKASAN] Pola Dayak 3D di permukaan dinding (inlay): pola dinding usei dan pita atas/bawah dinding dalam. Warna dipilih dari
+// palet Dayak (kuning, hitam, merah).
+// Catatan teknis (Inggris) di bawah.
 // Dayak patterns stuck on wall faces (the walls stay as they are, the patterns are 3D inlay):
 //   pattern-dinding.glb           parts/interior/raw/  openwork scrolls, 6.56 x 4.63 m
 //                                 -> the usei side of the front wall
@@ -14,6 +17,7 @@ import path from 'node:path';
 import * as THREE from 'three';
 import { traceMotif } from './motif-trace.mjs';
 import { boxFromMin } from './geom.mjs';
+import { shapeColliders } from './shape-collider.mjs';
 import { loadSketchfab, loadSketchfabParts, plainGLB } from './sketchfab.mjs';
 
 const RAW = path.resolve(import.meta.dirname, '../../parts/interior/raw');
@@ -130,6 +134,12 @@ function tile(kind, name, { variant = '', flip = false } = {}) {
 
 // The frame of a wall face: a = position along the run, n = distance from the wall centre line towards the
 // viewer. Returns the placement of a tile of the face's plane at (a, y).
+// Colliders that follow the sculpture (a few boxes, shape-collider.mjs), as children of its group: they stand where it hangs
+function withColliders(g, name) {
+  const geos = g.children.filter((c) => c.isMesh).map((c) => c.geometry);
+  for (const c of shapeColliders(name, geos, { maxBoxes: 4 })) g.add(c);
+  return g;
+}
 function place(g, ctx, a, y, n) {
   const { axis, c, side } = ctx;
   if (axis === 'z') { g.position.set(a, y, c + side * n); g.rotation.y = side > 0 ? 0 : Math.PI; }
@@ -154,12 +164,12 @@ export function dinding(ctx, piece, k = 0) {
   out.flat.push(flat(ctx, 'dasar', colour('hitam'), a0, a1, y0, y1, n0, n1));
   if (y0 > 0.5 && h < 1.5) {                           // above a door: no scrolls, the hudoq mask hangs here
     const mid = (a0 + a1) / 2, yc = y0 + h / 2;
-    out.tiles.push(place(figure('hudoq', `hudoq_${k}`), ctx, mid, y0 + (h - sculpt.hudoq.height) / 2, n1));
+    out.tiles.push(place(withColliders(figure('hudoq', `hudoq_${k}`), `hudoq_${k}`), ctx, mid, y0 + (h - sculpt.hudoq.height) / 2, n1));
     for (const sx of [-1, 1]) {                         // a mandau hangs on each side of the mask, leaning outwards
       const pivot = new THREE.Group();
       pivot.name = `mandau_${k}_${sx > 0 ? 'kanan' : 'kiri'}`;
       pivot.rotation.z = -sx * 0.2;
-      const f = figure('mandau', `${pivot.name}_f`, sx > 0);   // the right one is the mirror image of the left
+      const f = withColliders(figure('mandau', `${pivot.name}_f`, sx > 0), pivot.name);   // the right one is the mirror image of the left
       f.position.y = -MANDAU_H / 2;
       pivot.add(f);
       const holder = new THREE.Group();

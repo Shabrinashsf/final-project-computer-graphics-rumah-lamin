@@ -1,3 +1,6 @@
+// [RINGKASAN] PEMERIKSA MODEL tanpa browser: membaca public/model/*.glb dan menjalankan assembly/check.js
+// (apakah ada bagian melayang, apakah ada yang tumpang tindih). Hasil: CHECK PASSED atau daftar masalah.
+// Catatan teknis (Inggris) di bawah.
 // Checks the area models the app loads (public/model/<area>.glb), no browser. Run: npm run check
 // Every top-level node of a model is one instance. Exit code 0 when everything passes.
 // Works for models made by build-models.mjs and for GLBs exported by hand (e.g. from Blender).

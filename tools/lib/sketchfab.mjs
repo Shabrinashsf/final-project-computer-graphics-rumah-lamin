@@ -1,3 +1,6 @@
+// [RINGKASAN] Pembaca model Sketchfab (geometri Draco, tekstur webp) menjadi mesh Three.js ringan dalam satuan meter:
+// transform node dipanggang, ukuran diatur lewat tinggi, segitiga disederhanakan (MeshoptSimplifier), tekstur dikonversi ke JPEG.
+// Catatan teknis (Inggris) di bawah.
 // Reads a model downloaded from Sketchfab (Draco-compressed geometry, webp textures, nodes with
 // rotations and scales) and turns it into a light, textured THREE mesh in our units:
 //   - the node transforms are baked in, the size is set by `height` (metres), the model stands on y = 0,

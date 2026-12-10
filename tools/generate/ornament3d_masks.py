@@ -1,3 +1,4 @@
+# [RINGKASAN] Pembantu roof_ornaments_3d_parts.py: memisahkan warna gambar motif (cokelat, emas, krem, merah) menjadi masker.
 import numpy as np, cv2
 from PIL import Image
 from scipy import ndimage as ndi

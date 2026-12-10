@@ -1,3 +1,7 @@
+// [RINGKASAN] ASET: lantai kayu dek dan bayangan di tanah di bawah kolong. Susunannya nyata: balok induk (gelagar), balok anak, papan lantai.
+// Dibuat dengan: BufferGeometry untuk decal bayangan (tekstur transparan), kotak untuk balok dan papan.
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // The timber floor of the deck (lantai) and the shade on the ground under it (kolong).
 // Used by eksterior.mjs (lantai). Deck-local coordinates: floor top y 0, pillar tops y -0.2.
 //
