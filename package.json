@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "gen:eksterior": "node tools/generate/eksterior.mjs",
     "gen:interior": "node tools/generate/interior.mjs",
+    "gen:props": "node tools/generate/props.mjs",
     "gen:placeholder": "node tools/generate/placeholders.mjs",
     "build:models": "node tools/build-models.mjs",
     "compress:parts": "node tools/compress-parts.mjs",

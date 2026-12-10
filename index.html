@@ -20,12 +20,33 @@
         <label><input type="checkbox" id="opt-lamp-shadows" checked /> Lamp shadows</label>
         <span id="mode-info">Orbit (F: walk)</span>
         <button type="button" id="btn-flashlight" aria-pressed="false" hidden>Flashlight: off (L)</button>
+        <div id="audio-controls">
+          <button type="button" id="btn-audio">Audio: Play</button>
+          <button type="button" id="btn-mute">Mute</button>
+          <input type="range" id="audio-vol" min="0" max="1" step="0.05" value="0.8" title="Volume" />
+        </div>
         <div id="check">Loading…</div>
       </div>
       <div id="hotspot" hidden></div>
       <div id="crosshair" hidden></div>
       <div id="koleksi-hint" hidden></div>
       <aside id="koleksi" hidden aria-live="polite"></aside>
+      <div id="splash">
+        <div class="splash-card">
+          <div class="splash-badge">Aplikasi Web 3D Interaktif</div>
+          <h1>Rumah Lamin</h1>
+          <p class="splash-sub">Lamin Pamung Tawai — Desa Budaya Pampang, Samarinda</p>
+          <p class="splash-desc">
+            Jelajahi arsitektur panggung Rumah Adat Dayak Kenyah beserta patung Blontang penjaga tangga, ruang bersama dan bilik, koleksi pusaka budaya, lingkungan hutan tropis Kalimantan, serta alunan audio spasial 3D Sape'.
+          </p>
+          <div class="splash-controls">
+            <div><strong>Orbit:</strong> Klik &amp; tarik untuk memutar, scroll untuk zoom</div>
+            <div><strong>Walk (F):</strong> WASD jalan, Shift lari, Space lompat, L senter, E info koleksi</div>
+            <div><strong>Hotspot:</strong> Klik penanda bulat untuk membaca info budaya</div>
+          </div>
+          <button type="button" id="btn-start">Mulai Eksplorasi</button>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

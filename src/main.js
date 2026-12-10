@@ -1,7 +1,8 @@
 import './style.css';
 import {
-  ACESFilmicToneMapping, AgXToneMapping, DirectionalLight, Euler, Fog, HemisphereLight, NeutralToneMapping, PCFShadowMap,
-  PerspectiveCamera, Raycaster, Scene, SRGBColorSpace, Vector2, WebGLRenderer,
+  ACESFilmicToneMapping, AgXToneMapping, DirectionalLight, Euler, Fog, HemisphereLight, MeshDepthMaterial,
+  NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Raycaster, RGBADepthPacking, Scene, SRGBColorSpace,
+  Vector2, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
@@ -15,6 +16,7 @@ import { createGovernor } from './viewer/perf.js';
 import { createEnvironment } from './viewer/environment.js';
 import { LAMP, createLampLights, setLamps, refreshShadows, shadowCount } from './viewer/lamps.js';
 import { loadKoleksi, makeTargets, pick as pickKoleksi, renderPanel } from './viewer/koleksi.js';
+import { createAudioSystem } from './props/audio.js';
 
 const app = document.getElementById('app');
 const $ = (id) => document.getElementById(id);
@@ -41,6 +43,32 @@ const camera = new PerspectiveCamera(60, window.innerWidth / window.innerHeight,
 camera.position.set(28, 14, 32);
 scene.add(camera); // so lights attached to the camera (flashlight) are part of the scene
 
+// Spatial 3D audio (Sape' PositionalAudio + Borneo ambient)
+const audio = createAudioSystem(camera);
+const btnAudio = $('btn-audio');
+const btnMute = $('btn-mute');
+const audioVol = $('audio-vol');
+audio.setOnChange(({ playing, muted, volume }) => {
+  btnAudio.textContent = playing ? 'Audio: Pause' : 'Audio: Play';
+  btnMute.textContent = muted ? 'Unmute' : 'Mute';
+  audioVol.value = muted ? 0 : volume;
+});
+btnAudio.addEventListener('click', () => { audio.togglePlay(); btnAudio.blur(); });
+btnMute.addEventListener('click', () => { audio.toggleMute(); btnMute.blur(); });
+audioVol.addEventListener('input', (e) => audio.setVolume(e.target.value));
+
+// Splash screen (title + controls guide; unlocks Web Audio API on click)
+const splashEl = $('splash');
+const btnStart = $('btn-start');
+if (params0().has('bench') || params0().get('splash') === '0') {
+  splashEl.hidden = true;
+}
+btnStart.addEventListener('click', () => {
+  splashEl.hidden = true;
+  audio.start();
+  btnStart.blur();
+});
+
 const hemi = new HemisphereLight(0xcfe8ff, 0x6b5b45, 1.0);
 scene.add(hemi);
 const sun = new DirectionalLight(0xfff1d6, 2.6);
@@ -54,7 +82,10 @@ sun.shadow.normalBias = 0.03;
 sun.shadow.autoUpdate = false; // the house is static: render the sun's shadow map only when something changes
 scene.add(sun, sun.target);
 // sky background, environment light (from that sky) and the far ground, all prepared once before any shader compiles
-const env = createEnvironment(renderer, scene, { sunDirection: sun.position.clone().sub(sun.target.position) });
+const env = createEnvironment(renderer, scene, {
+  sunDirection: sun.position.clone().sub(sun.target.position),
+  onLoad: () => { needsRender = true; },
+});
 
 // Day / night. At night the sky goes dark, the sun becomes a dim blue moon and the lanterns carry the light.
 // env: intensity of the sky light probe (environment.js); the hemisphere light is lowered by day so the
@@ -274,10 +305,53 @@ async function load() {
   await env.ready;   // the sky light probe's coefficients (read back from the GPU) are in before the first frame
   // Blended (alpha BLEND) surfaces, such as the soft ground shadow decal under the house, cast no shadow: the
   // shadow map would treat them as solid. (Alpha-tested cut-outs still do, their holes are honoured.)
+  const enhancedMats = new WeakSet();
   asm.root.traverse((o) => {
-    if (o.isMesh && (Array.isArray(o.material) ? o.material : [o.material]).some((m) => m.transparent)) o.castShadow = false;
+    if (!o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    if (mats.some((m) => m.transparent)) o.castShadow = false;
+    for (const m of mats) {
+      if (m.name === 'Daun_Ranting' && m.map) {
+        // Cut-out shadow matching actual leaf shapes + hierarchical leaf flutter & translucency
+        o.customDepthMaterial = new MeshDepthMaterial({
+          depthPacking: RGBADepthPacking,
+          map: m.map,
+          alphaTest: m.alphaTest || 0.5,
+        });
+        if (!enhancedMats.has(m)) {
+          enhancedMats.add(m);
+          m.onBeforeCompile = (shader) => {
+            shader.uniforms.uTime = env.timeUniform;
+            shader.vertexShader = `
+              uniform float uTime;
+              ${shader.vertexShader}
+            `.replace(
+              '#include <begin_vertex>',
+              `
+              #include <begin_vertex>
+              vec4 wPosLeaf = modelMatrix * vec4(transformed, 1.0);
+              float sway = sin(uTime * 1.4 + wPosLeaf.x * 0.4 + wPosLeaf.z * 0.4) * 0.04;
+              float flutter = sin(uTime * 5.2 + wPosLeaf.x * 3.1 + wPosLeaf.y * 2.7 + wPosLeaf.z * 2.9) * 0.025;
+              transformed.x += sway + flutter;
+              transformed.y += flutter * 0.5;
+              `,
+            );
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <emissivemap_fragment>',
+              `
+              #include <emissivemap_fragment>
+              // Subtle warm sunlit translucency on leaves
+              totalEmissiveRadiance += diffuseColor.rgb * vec3(0.08, 0.14, 0.03);
+              `,
+            );
+          };
+          m.needsUpdate = true;
+        }
+      }
+    }
   });
   scene.add(asm.root);
+  audio.attachToSape(asm.instanceGroups);
   colliders = asm.colliders;
   koleksiData = await loadKoleksi(import.meta.env.BASE_URL);
   koleksiTargets = makeTargets(asm.instances, asm.parts, koleksiData);
@@ -485,9 +559,10 @@ renderer.setAnimationLoop((now) => {
   if (!ready) return;
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  let draw = needsRender;
-  if (walking) { updateWalk(dt); updateKoleksiFocus(); draw = true; }
-  else if (orbit.update()) draw = true;
+  env.update(now * 0.001);
+  let draw = true;
+  if (walking) { updateWalk(dt); updateKoleksiFocus(); }
+  else { orbit.update(); }
   if (!draw) return;
   needsRender = false;
   renderer.render(scene, camera);

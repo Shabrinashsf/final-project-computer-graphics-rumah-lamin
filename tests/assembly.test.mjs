@@ -129,9 +129,9 @@ test('contract: walkable components have col_ colliders', () => {
 });
 
 // ---- Assembly ----
-test('assembly: solves 218 instances (13 + 73 pillars + 16 support posts + 18 lamps + 27 benches + 67 furniture + 4 statues) without errors', () => {
+test('assembly: solves 275 instances (218 + 57 props & environment) without errors', () => {
   assert.deepEqual(solved.errors, []);
-  assert.equal(solved.instances.length, 218);
+  assert.equal(solved.instances.length, 275);
   assert.equal(solved.instances.filter((i) => i.component === 'lampu').length, 18);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang_penyangga').length, 16);
   assert.equal(solved.instances.filter((i) => i.component === 'tiang').length, 37, 'plain pillars inside');

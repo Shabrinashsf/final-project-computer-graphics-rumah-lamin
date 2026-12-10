@@ -1,4 +1,47 @@
 {
   "area": "props",
-  "hotspots": []
+  "hotspots": [
+    {
+      "id": "blontang-kiri",
+      "title": "Patung Blontang (Belontang)",
+      "description": "Patung kayu ulin berukir antropomorfik khas Dayak Benuaq dan Tonyooi yang berdiri mengapit tangga Rumah Lamin. Berfungsi sebagai tiang tambatan hewan kurban dalam upacara kematian akbar Kwangkey serta penjaga spiritual gerbang rumah dan penolak bala.",
+      "position": [-11.95, 2.8, 8.9]
+    },
+    {
+      "id": "plang-lamin",
+      "title": "Plang Lamin Pamung Tawai",
+      "description": "Papan nama kayu ulin beratap sirap di halaman depan yang menandai Rumah Adat Lamin Pamung Tawai di Desa Budaya Pampang, Samarinda—pusat pelestarian adat, musyawarah suku, dan seni budaya Dayak Kenyah.",
+      "position": [0.0, 1.8, 14.5]
+    },
+    {
+      "id": "jalur-halaman",
+      "title": "Jalur Batu & Halaman Depan",
+      "description": "Jalan setapak batu sungai alami yang mengarahkan tamu dari pekarangan depan menuju kedua tangga takik Rumah Lamin, dipadukan dengan gugusan batu sungai dan semak tropis khas tepian hutan Kalimantan.",
+      "position": [-13.75, 0.35, 14.5]
+    },
+    {
+      "id": "pohon-kalimantan",
+      "title": "Lansekap Hutan Tropis & Pegunungan Kalimantan",
+      "description": "Pepohonan kanopi tinggi berakar banir (ulin dan meranti), pohon palem tropis, serta sabuk hutan hujan dan gugusan pegunungan hijau di latar belakang Rumah Lamin, mencerminkan falsafah Tanah Ulen—keharmonisan masyarakat Dayak dengan alam.",
+      "position": [-26.0, 5.0, 18.0]
+    },
+    {
+      "id": "taman-depan",
+      "title": "Taman, Air Mancur & Ruang Santai Keluarga",
+      "description": "Taman depan Rumah Lamin dilengkapi kolam air mancur batu bertingkat, area duduk santai keluarga melingkar, bedengan bunga tropis, pot tanaman agave, serta ornamen sepeda onthel kuno di pelataran desa budaya.",
+      "position": [0.0, 1.5, 18.8]
+    },
+    {
+      "id": "sepeda-kuno",
+      "title": "Ornamen Sepeda Onthel Kuno",
+      "description": "Sepeda kuno klasik berkeranjang bunga di halaman depan Rumah Lamin sebagai pemanis suasana nostalgia desa budaya wisata Pampang.",
+      "position": [-9.8, 0.9, 14.2]
+    },
+    {
+      "id": "audio-sape-lingkungan",
+      "title": "Alunan Sape' & Suara Alam Borneo",
+      "description": "Instrumen dawai petik Sape' khas Dayak Kayan & Kenyah yang beresonansi di ruang serambi (usei) melalui sistem Audio 3D Spasial, berpadu dengan suara alami hutan hujan tropis Kalimantan.",
+      "position": [-1.0, 2.1, 1.05]
+    }
+  ]
 }

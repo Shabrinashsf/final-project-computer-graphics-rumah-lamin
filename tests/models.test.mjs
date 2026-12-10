@@ -20,7 +20,14 @@ const EXPECTED = {
   eksterior: ['lantai', 'dinding_luar', 'pagar', 'tangga_kiri', 'tangga_kanan'],
   interior: ['dinding_dalam', 'rangka', 'tiang_penyangga_dalam_01', 'tiang_penyangga_usei_01', 'tiang_penyangga_depan_01'],
   atap: ['atap', 'atap_atang', 'atap_usei_kiri', 'atap_usei_tengah', 'atap_usei_kanan'],
-  props: ['tanah', 'patung_tangga_kiri_kiri', 'patung_tangga_kiri_kanan', 'patung_tangga_kanan_kiri', 'patung_tangga_kanan_kanan'],
+  props: [
+    'tanah', 'patung_tangga_kiri_kiri', 'patung_tangga_kiri_kanan',
+    'patung_tangga_kanan_kiri', 'patung_tangga_kanan_kanan',
+    'plang_depan', 'jalur_batu_kiri', 'jalur_batu_kanan',
+    'air_mancur_taman', 'ruang_santai_keluarga', 'sepeda_kuno_kiri', 'sepeda_kuno_kanan',
+    'taman_kiri_1', 'taman_kanan_1', 'pot_mancur_01', 'bangku_taman_kiri',
+    'palem_01', 'pohon_t_01', 'pohon_s_01', 'semak_01', 'batu_01',
+  ],
 };
 
 test('models: one model per area, matching the team split', () => {
@@ -56,7 +63,7 @@ test('models: all areas together pass the assembly check', () => {
       instances.push({ id: i.id, component: i.id, matrix: i.matrix });
     }
   }
-  assert.equal(instances.length, 218);
+  assert.equal(instances.length, 275);
   const r = checkAssembly({ instances, parts, manifest });
   assert.deepEqual(r.groundErrors, []);
   assert.deepEqual(r.overlaps, []);
