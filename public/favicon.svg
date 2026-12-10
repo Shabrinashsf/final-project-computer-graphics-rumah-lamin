@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Rumah Lamin">
+  <title>Rumah Lamin</title>
+  <rect width="64" height="64" rx="14" fill="#161310"/>
+  <path d="M32 4 50 14.5v35L32 60 14 49.5v-35Z" fill="#e6c063"/>
+  <path d="M32 9.5 45 17v30L32 54.5 19 47V17Z" fill="#161310"/>
+  <g fill="#e6c063">
+    <path d="M19.5 35 24.5 22.5h15L44.5 35Z"/>
+    <path d="M26 22.5 32 15.5l6 7Z"/>
+    <rect x="21.5" y="36.5" width="21" height="3.2"/>
+    <rect x="23.5" y="39.7" width="3" height="8"/>
+    <rect x="30.5" y="39.7" width="3" height="8"/>
+    <rect x="37.5" y="39.7" width="3" height="8"/>
+  </g>
+</svg>

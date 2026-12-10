@@ -26,7 +26,7 @@ function analyse(inst) {
   return { anchors, meshes };
 }
 
-export async function assemble() {
+export async function assemble(onProgress = () => {}) {
   const loader = new GLTFLoader();
   // the area models are Draco-compressed with WebP textures (tools/lib/glb-compress.mjs); the decoder is in public/draco/
   const draco = new DRACOLoader().setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
@@ -39,13 +39,20 @@ export async function assemble() {
   const instances = [];
   const parts = {};
 
+  const got = Object.fromEntries(manifest.areas.map((a) => [a, 0]));   // 0..1 per model file, for the loading screen
+  const report = () => onProgress(Object.values(got).reduce((a, b) => a + b, 0) / manifest.areas.length);
   const scenes = await Promise.all(
     manifest.areas.map(async (area) => {
       const src = `model/${area}.glb`;
       try {
-        return { area, scene: (await loader.loadAsync(import.meta.env.BASE_URL + src)).scene };
+        const gltf = await loader.loadAsync(import.meta.env.BASE_URL + src, (e) => {
+          if (e.lengthComputable && e.total) { got[area] = Math.min(0.95, e.loaded / e.total); report(); }
+        });
+        got[area] = 1; report();
+        return { area, scene: gltf.scene };
       } catch (e) {
         loadErrors.push(`${area} (${src}): ${e?.message ?? e}`);
+        got[area] = 1; report();
         return null;
       }
     }),
