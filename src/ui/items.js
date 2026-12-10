@@ -29,7 +29,10 @@ export function hotspotItem(h) {
     title, chip: AREA_LABEL[h.area] ?? h.area ?? 'Info', origin: null,
     summary: firstSentences(h.description, 3),
     // the full panel uses the collection panel's layout (koleksi.js renderPanel)
-    full: { judul: title, kategori: AREA_LABEL[h.area] ?? h.area ?? null, ringkasan: h.description ?? '' },
+    full: {
+      judul: title, kategori: AREA_LABEL[h.area] ?? h.area ?? null, ringkasan: h.description ?? '',
+      ...Object.fromEntries(['fakta', 'penempatan', 'fungsi', 'makna', 'bagian', 'bagianJudul', 'sumber', 'draft'].filter((k) => h[k] != null).map((k) => [k, h[k]])),
+    },
     anchor: { x, y, z }, box: null,
   };
 }
@@ -95,6 +98,23 @@ export function markerState({ kind, dist, mode = 'orbit', markers = 'always', in
   return { visible: opacity > 0.02, opacity, scale, label: dist <= labelDist && !occluded };
 }
 
+// Which pins may show their title. entries: { id, x, y (the dot, px), r (dot radius), w, h (the label's size), dx (label's
+// left edge from the dot), want (markerState allowed a label), prio (higher goes first), dist }. A label is dropped when it
+// would overlap a label already placed or another pin's dot, so a crowd shows a few clear titles instead of a pile.
+// Returns the Set of ids that keep their label.
+export function placeLabels(entries) {
+  const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+  const dots = entries.map((e) => ({ id: e.id, x0: e.x - e.r, x1: e.x + e.r, y0: e.y - e.r, y1: e.y + e.r }));
+  const placed = [], shown = new Set();
+  for (const e of [...entries].sort((a, b) => (b.prio - a.prio) || (a.dist - b.dist))) {
+    if (!e.want) continue;
+    const r = { x0: e.x + e.dx, x1: e.x + e.dx + e.w, y0: e.y - e.h / 2, y1: e.y + e.h / 2 };
+    if (placed.some((q) => hit(r, q)) || dots.some((d) => d.id !== e.id && hit(r, d))) continue;
+    shown.add(e.id); placed.push(r);
+  }
+  return shown;
+}
+
 // ---------------------------------------------------------------- aiming (walk modes)
 // The nearest item the crosshair rests on: a piece whose box the view ray enters within reach (boxHit(item) gives the
 // entry distance or Infinity), or a hotspot whose point is within reach and within `cone` radians of the view direction.
@@ -116,13 +136,16 @@ export function aimTarget(items, eye, dir, reach, boxHit, cone = 0.1) {
 }
 
 // ---------------------------------------------------------------- the card
+export const SHEET_MAX_W = 520;   // px: at or below this width the card is a bottom sheet
 // Where the info card goes. ax/ay: the anchor on screen (px) or null when it is off screen / behind; cw/ch: the card's
 // size; vw/vh: the viewport. The card sits beside the anchor (right, else left), a short leader line between them,
 // clamped to the viewport; in walk modes it keeps clear of the crosshair (`avoid` px around the centre).
 // Returns { x, y, leader: { x1, y1, x2, y2 } | null } (x, y: the card's top-left).
-export function placeCard({ ax, ay, cw, ch, vw, vh, walk = false, margin = 12, gap = 44, avoid = 70, topInset = 0 }) {
+export function placeCard({ ax, ay, cw, ch, vw, vh, walk = false, margin = 12, gap = 44, avoid = 70, topInset = 0, sheet = SHEET_MAX_W }) {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(Math.max(lo, hi), v));
   const top = margin + topInset;
+  // a narrow screen (a phone): the card is a sheet along the bottom edge, with no leader line
+  if (vw <= sheet) return { x: clamp((vw - cw) / 2, 0, vw), y: Math.max(top, vh - ch - margin), leader: null, sheet: true };
   if (ax == null || ay == null || !Number.isFinite(ax) || !Number.isFinite(ay)) {
     // nothing to point at: dock it at the right, a little below the middle
     return { x: clamp(vw - cw - margin, margin, vw), y: clamp(vh * 0.55 - ch / 2, top, vh - ch - margin), leader: null };

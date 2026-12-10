@@ -7,15 +7,17 @@
 // repositioned from frame() which the viewer calls after each rendered frame.
 import { Box3, Ray, Raycaster, Vector2, Vector3 } from 'three';
 import { renderPanel } from '../viewer/koleksi.js';
-import { aimTarget, findItem, markerState, placeCard } from './items.js';
+import { aimTarget, findItem, markerState, placeCard, placeLabels } from './items.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SVG = 'http://www.w3.org/2000/svg';
 
 // host: the element the overlays go in (#app); panelEl: #koleksi; getMode(): 'orbit' | 'fpp' | 'tpp' | 'spectator';
 // isLocked(): pointer lock is on; getReach(): metres within which a walker can aim at an item; isBlocked(from, to):
-// something solid lies between two world points (occlusion of pins and hover); requestRender(): ask for one frame.
-export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLocked, getReach = () => 3.5, isBlocked = () => false, requestRender }) {
+// something solid lies between two world points (occlusion of pins and hover); isTouch(): walking on a touch screen
+// (no keyboard hints); getObstacles(): screen rects ({ x0, y0, x1, y1 }, relative to host) of bars that pins hide behind;
+// requestRender(): ask for one frame.
+export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLocked, getReach = () => 3.5, isBlocked = () => false, isTouch = () => false, getObstacles = () => [], requestRender }) {
   let items = [];
   let settings = { info: true, markers: 'always', infoStyle: 'card', autoInfo: false };
   let hovered = null;          // orbit: the item under the mouse
@@ -25,6 +27,7 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
   let openedByAim = false;     // opened automatically (autoInfo): closes again when the crosshair leaves it
   let returnFocus = null;
   let lastOcclusion = 0;
+  let focusCardNext = false;   // the card was opened by the keyboard or mouse: focus it when it is first shown
   let hotItem = null;          // the item whose pin is marked as highlighted
   let openPin = null;          // the item whose pin is marked as open
 
@@ -46,7 +49,7 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
     b.type = 'button';
     b.setAttribute('aria-label', `${it.title} (${it.kind === 'koleksi' ? 'koleksi' : 'info'})`);
     b.append(el('span', 'ui-pin-dot'), el('span', 'ui-pin-label', it.title));
-    b.addEventListener('click', (e) => { e.stopPropagation(); openItem(it); b.blur(); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); openItem(it); if (document.activeElement === b) b.blur(); });   // the card took the focus (keyboard users Tab into it); a mouse click leaves nothing focused
     b.addEventListener('pointerenter', () => { if (getMode() === 'orbit') setHovered(it); });
     b.addEventListener('pointerleave', () => { if (hovered === it) setHovered(null); });
     b.style.display = 'none';   // shown by frame() once it has a place on screen
@@ -107,7 +110,7 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
   function updateCardKeys() {
     const k = card.querySelector('.ui-card-keys');
     if (!k) return;
-    k.textContent = getMode() !== 'orbit' && isLocked() ? 'E: selengkapnya · Esc: pakai mouse' : 'Esc: tutup';
+    k.textContent = isTouch() ? '' : getMode() !== 'orbit' && isLocked() ? 'E: selengkapnya · Esc: pakai mouse' : 'Esc: tutup';
   }
   function showPanel(it) {
     const close = renderPanel(panelEl, it.full);
@@ -132,7 +135,7 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
       fillCard(it);
       card.hidden = false;
       card.style.visibility = 'hidden';   // placed in the next frame(), then shown
-      if (!auto && (getMode() === 'orbit' || !isLocked())) card.focus({ preventScroll: true });
+      focusCardNext = !auto && (getMode() === 'orbit' || !isLocked());   // a hidden element cannot take focus: frame() focuses it once it is placed
     }
     refreshHighlight();
     requestRender();
@@ -236,7 +239,10 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
     if (!walk && aimed) aimed = null;
     refreshHighlight();
 
-    // pins
+    // pins (their titles are placed afterwards: a crowded view keeps only the titles that do not overlap)
+    const labelEntries = [];
+    const obstacles = getObstacles();
+    const uiScale = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')) || 1;
     for (const it of items) {
       const p = pins.get(it.id);
       const s = project(it.anchor);
@@ -244,15 +250,27 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
         kind: it.kind, dist: camPos.distanceTo(v.set(it.anchor.x, it.anchor.y, it.anchor.z)), mode,
         markers: settings.markers, info: settings.info, behind: s.behind, occluded: it.occluded,
       });
-      const visible = st.visible && s.x > -40 && s.x < s.w + 40 && s.y > -40 && s.y < s.h + 40;
+      const visible = st.visible && s.x > -40 && s.x < s.w + 40 && s.y > -40 && s.y < s.h + 40
+        && !obstacles.some((o) => s.x > o.x0 && s.x < o.x1 && s.y > o.y0 && s.y < o.y1);   // not under the bar
       if (!visible) { if (p.shown) { p.el.style.display = 'none'; p.shown = false; } continue; }
       const t = `translate(${s.x.toFixed(1)}px,${s.y.toFixed(1)}px) scale(${st.scale.toFixed(3)})`;
       const o = st.opacity.toFixed(2);
       const key = t + o;
       if (!p.shown) { p.el.style.display = ''; p.shown = true; }
       if (key !== p.last) { p.el.style.transform = t; p.el.style.opacity = o; p.last = key; }
-      if (st.label !== p.label) { p.el.classList.toggle('has-label', st.label); p.label = st.label; }
+      p.want = st.label;
+      p.el.classList.toggle('is-behind', it.occluded);
       p.el.tabIndex = walk ? -1 : 0;
+      labelEntries.push({
+        id: it.id, x: s.x, y: s.y, r: 7 * st.scale, want: st.label, dist: camPos.distanceTo(v.set(it.anchor.x, it.anchor.y, it.anchor.z)),
+        prio: it === hotItem || it === open ? 3 : it.kind === 'koleksi' ? 2 : 1,
+        w: (it.title.length * 6.6 + 22) * uiScale * st.scale, h: 22 * uiScale * st.scale, dx: 11 * st.scale,
+      });
+    }
+    const labelled = placeLabels(labelEntries);
+    for (const e of labelEntries) {
+      const p = pins.get(e.id), on = labelled.has(e.id);
+      if (on !== p.label) { p.el.classList.toggle('has-label', on); p.label = on; }
     }
 
     // the prompt: orbit beside the hovered piece, walk under the crosshair
@@ -261,7 +279,7 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
     prompt.hidden = !showPrompt;
     if (showPrompt) {
       prompt.textContent = '';
-      prompt.append(el('strong', null, f.title), el('span', 'ui-prompt-key', walk ? 'E: lihat' : 'Klik: lihat'));
+      prompt.append(el('strong', null, f.title), el('span', 'ui-prompt-key', walk ? (isTouch() ? 'Ketuk penanda' : 'E: lihat') : 'Klik: lihat'));
       prompt.classList.toggle('is-walk', walk);
       if (!walk) {
         const s = project(f.anchor);
@@ -279,8 +297,10 @@ export function createInfo({ camera, canvas, scene, host, panelEl, getMode, isLo
         ax: onScreen ? s.x : null, ay: onScreen ? s.y : null, cw: card.offsetWidth, ch: card.offsetHeight, vw: s.w, vh: s.h,
         walk, topInset: topInset(),
       });
+      card.classList.toggle('is-sheet', !!r.sheet);
       card.style.transform = `translate(${r.x.toFixed(0)}px,${r.y.toFixed(0)}px)`;
       card.style.visibility = '';
+      if (focusCardNext) { focusCardNext = false; card.focus({ preventScroll: true }); }
       if (r.leader) {
         leader.style.display = '';
         line.setAttribute('x1', r.leader.x1); line.setAttribute('y1', r.leader.y1);
