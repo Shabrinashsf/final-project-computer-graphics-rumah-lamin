@@ -1,3 +1,6 @@
+// [RINGKASAN] PEMBUNGKUS untuk membuat atap sirap: menjalankan roof_tiles.py (sirap 3D bertumpuk), lalu memasang ornamen,
+// lalu merakit area atap saja. Atap = ribuan sirap kayu ulin berbentuk ExtrudeGeometry dengan empat variasi warna.
+// Catatan teknis (Inggris) di bawah.
 // Cross-platform wrapper: generate roof source parts, attach approved ornaments to those
 // source parts (solid openwork 3D ornaments), then rebuild only the assembled roof area from the current manifest anchors.
 import { spawnSync } from 'node:child_process';

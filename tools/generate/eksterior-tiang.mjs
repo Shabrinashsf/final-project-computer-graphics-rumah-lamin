@@ -1,3 +1,7 @@
+// [RINGKASAN] ASET: tiang panggung di bawah dek: `tiang` (bulat polos) dan `tiang_ukir` (tiang patung berukir di barisan depan).
+// Dibuat dengan: LatheGeometry (badan tiang bulat, bentuk diputar), TorusGeometry, SphereGeometry, ConeGeometry.
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // Deck pillars (kolong). Two variants share one contract so the deck can mix them:
 //   tiang       plain round post, used for most of the grid
 //   tiang_ukir  carved figure post (patung tiang panggung), used along the front row

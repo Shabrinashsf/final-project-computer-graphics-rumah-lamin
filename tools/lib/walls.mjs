@@ -1,3 +1,6 @@
+// [RINGKASAN] Pembangun dinding untuk generator eksterior dan interior: dinding lurus dengan lubang pintu/jendela, panel tekstur
+// di kedua sisi, dan collider per bagian dinding.
+// Catatan teknis (Inggris) di bawah.
 // Wall builder shared by the exterior and interior generators.
 //
 // wall(name, spec) builds one straight wall run with door/window openings:

@@ -1,3 +1,9 @@
+// [RINGKASAN] ASET: lampion gantung segi enam. Inti pijar di dalamnya memakai material emissive (selalu terlihat menyala);
+// cahaya sungguhan (PointLight) dipasang di viewer pada node anchor_cahaya (src/viewer/lamps.js), bukan di file ini.
+// Dibuat dengan: CylinderGeometry 6 sisi (atap, alas, dan bingkai segi enam), ExtrudeGeometry (panel berlubang ukir),
+// SphereGeometry dan TorusGeometry (puncak, tetes, dan manik rumbai).
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // lampu: the hanging lantern (design B, docs/design/rancangan-lampu-gantung.png): a hexagonal
 // wooden lantern with pierced carved panels, a small lamin-style roof cap and a bead tassel. A
 // glowing core inside shows through the piercings. It hangs from the support posts' left and

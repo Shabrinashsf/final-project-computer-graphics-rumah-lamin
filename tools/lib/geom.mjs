@@ -1,3 +1,7 @@
+// [RINGKASAN] PUSTAKA PEMBANGUN BENTUK yang dipakai semua generator: bahan bersama (MAT), kotak (box, boxFromMin), silinder,
+// balok miring (beam), panel permukaan, UV per meter (meterUVs, supaya tekstur kayu tidak melar), anchor (titik sambung),
+// collider (kotak tabrakan, mesh bernama col_*), penggabung mesh (merge), dan penyederhana segitiga (simplify, MeshoptSimplifier).
+// Catatan teknis (Inggris) di bawah.
 // Shared building blocks for component generators.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';

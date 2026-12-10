@@ -1,3 +1,6 @@
+// [RINGKASAN] ASET: bangku panjang di usei (model Sketchfab diskalakan ke ukuran orang yang berjalan di viewer).
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // The bench (parts/interior/raw/bench.glb, a Sketchfab model): a 3-seat bench with a backrest, placed on the usei.
 // Sized for the people who walk in the viewer (PLAYER: 1.7 m tall, shoulders 0.6 m): the raw model is 2.66 x 1.2 x 0.83 m with the
 // seat at 0.47 m, so it is scaled (not uniformly) to a 1.45 m long, 0.6 m deep bench, seat at 0.45 m, back 1.15 m.

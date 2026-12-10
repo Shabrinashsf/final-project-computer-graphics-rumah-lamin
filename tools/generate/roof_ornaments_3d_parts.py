@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# [RINGKASAN] ASET: empat ornamen atap 3D berongga dari gambar motif: area cokelat jadi lubang tembus, area emas/krem/merah jadi relief.
+# Konsep: marching cubes dari fungsi implisit bertepi bulat, lalu decimation.
 """Generate the four solid, double-sided, openwork 3D ornament parts (parts/atap/ornamen_3d_*.glb)
 from the 2D motif sources in resource/roof/ornament_source/.
 

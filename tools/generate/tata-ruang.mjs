@@ -1,3 +1,6 @@
+// [RINGKASAN] DENAH PERABOT dua tilong: tiap benda jadi anchor di lantai (x, z, y, putaran); manifest menempelkan bagian ke anchor itu.
+// Mengubah letak perabot = mengubah angka di tabel file ini lalu `npm run gen:interior`.
+// Catatan teknis (Inggris) di bawah.
 // Furniture layout of the two side rooms (the "tilong", x ±7 … ±15, z 0 … -10; the doorway is in the inner wall at x ±7, z -5, the
 // support post stands in the middle at x ±11, z -5). The table below is the RIGHT room (x > 0); the left room is its mirror image.
 //   x, z    where the piece stands (centre of its footprint, floor of the deck)

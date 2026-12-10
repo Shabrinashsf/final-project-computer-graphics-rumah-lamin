@@ -1,3 +1,8 @@
+// [RINGKASAN] ASET: tiang penyangga berukir yang memikul rangka atap (di tilong, dalam amin, dan usei).
+// Ukirannya geometri 3D sungguhan: ExtrudeGeometry (panel ukir), TubeGeometry (sulur), IcosahedronGeometry, digabung dengan
+// mergeGeometries (satu mesh per bahan = sedikit draw call). Collider mengikuti bentuk tiang sampai ke atas.
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // tiang_penyangga: the one support post used everywhere a post carries the roof frame — in the
 // tilong, the dalam amin and the usei (middle row and front row). Plain wood, no picture
 // textures; every carving is real 3D geometry. After the joglo references in docs/design:

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# [RINGKASAN] TEKSTUR: mengolah foto kayu mentah (resource/textures-raw/) menjadi tekstur yang dimuat aplikasi (public/textures/<area>/): warna, normal map, roughness map.
 """Processes the raw wood textures in resource/textures-raw/ into the files the app loads
 (public/textures/<area>/). Run: npm run textures   (needs Pillow: pip install pillow)
 

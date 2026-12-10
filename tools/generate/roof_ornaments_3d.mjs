@@ -1,3 +1,6 @@
+// [RINGKASAN] ASET: ornamen atap 3D berongga (tengah, ujung kiri/kanan, depan horizontal). Dipasang ke bagian atap sumber
+// (parts/atap/atap*.glb). Ornamennya dibuat oleh roof_ornaments_3d_parts.py dari gambar motif (resource/roof/ornament_source/).
+// Catatan teknis (Inggris) di bawah.
 // Attach the solid openwork 3D ornaments (parts/atap/ornamen_3d_*.glb) to the roof SOURCE parts
 // (parts/atap/atap.glb and parts/atap/atap_usei_tengah.glb), replacing the old 2D planes.
 // Same stage and idea as roof_ornaments_2d.py: ornaments live inside the source component, so every

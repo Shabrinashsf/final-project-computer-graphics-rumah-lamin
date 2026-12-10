@@ -1,3 +1,6 @@
+// [RINGKASAN] Pembaca GLB ringan untuk Node (tanpa tekstur dan tanpa mendekode geometri): membaca anchor dan batas mesh
+// untuk perakitan dan pemeriksaan.
+// Catatan teknis (Inggris) di bawah.
 // Lightweight GLB reader for Node (no textures, no geometry decode).
 // Returns anchors (component-local matrices) and meshes (local matrix + POSITION bounds).
 import fs from 'node:fs';

@@ -1,3 +1,6 @@
+// [RINGKASAN] Pola Dayak 3D di permukaan dinding (inlay): pola dinding usei dan pita atas/bawah dinding dalam. Warna dipilih dari
+// palet Dayak (kuning, hitam, merah).
+// Catatan teknis (Inggris) di bawah.
 // Dayak patterns stuck on wall faces (the walls stay as they are, the patterns are 3D inlay):
 //   pattern-dinding.glb           parts/interior/raw/  openwork scrolls, 6.56 x 4.63 m
 //                                 -> the usei side of the front wall

@@ -1,3 +1,7 @@
+// [RINGKASAN] ASET: tangga dari tepi usei ke tanah (dipakai dua kali di sudut depan). Anak tangga dari kotak, collider per anak tangga
+// supaya pemain bisa menaikinya (tinggi 0,18 m <= stepUp pemain di walk/collision.js).
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // Staircase from the usei (veranda) edge down to the ground. Used twice, at the front corners
 // (x = ±13.75). Floor plan: 1.3 m wide, 2.28 m long.
 // Contract (local space, origin = top landing at the deck front edge; the stair runs toward +z

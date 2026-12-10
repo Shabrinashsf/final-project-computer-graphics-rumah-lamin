@@ -1,3 +1,8 @@
+// [RINGKASAN] ASET: benda pamer di dalam amin (tengkorak berukir, ambinan, set tato, tameng, mandau, topeng hudoq, sape', dan lain-lain).
+// Bahannya hasil pindai 3D (raw/) yang disederhanakan jumlah segitiganya (MeshoptSimplifier) dan diberi tekstur warna dan normal 512 px.
+// Collider mengikuti bentuk benda (shape-collider.mjs). Info yang tampil di viewer ada di public/data/koleksi.json.
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // The collection shown in the middle room (the "dalam amin", a small museum): pieces for the display tables and for the wall, built from the
 // raw models in parts/interior/raw/display/ (photogrammetry scans of 0.5-1 M triangles: simplified to a few thousand, with a 512 px colour and
 // normal map, which carry the detail the triangles no longer do) and a few earlier models.

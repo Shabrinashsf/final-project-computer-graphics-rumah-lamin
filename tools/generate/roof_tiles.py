@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# [RINGKASAN] ASET: atap sirap (atap, atap_atang, atap_usei_sisi, atap_usei_tengah): ribuan sirap kayu ulin 3D yang bertumpuk,
+# tiap sirap adalah solid hasil ekstrusi dengan tepi bawah bergelombang dan tekstur serat kayu; empat variasi warna cokelat.
 """Generate physically modelled, overlapping 3D wooden shingles for Rumah Lamin roofs.
 
 Each shingle is an extruded 3D solid with a scalloped lower edge and a subtle ulin wood-grain
@@ -533,7 +535,7 @@ def write_glb(path, mesh_defs, roots, include_materials=True):
         if not texture_path.is_file():
             raise FileNotFoundError(
                 f'Missing approved ulin texture: {texture_path}. '
-                'Restore resource/roof/sirap_ulin_sample_textures from the colour-sample package.'
+                'Restore the four textures in resource/roof/sirap_ulin_sample_textures (git history has them).'
             )
         image_view = add_blob(texture_path.read_bytes())
         images.append({'name': f'Sirap Ulin Wood Grain {i+1}', 'bufferView': image_view, 'mimeType': 'image/png'})

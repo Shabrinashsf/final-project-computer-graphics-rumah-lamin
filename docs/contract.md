@@ -68,8 +68,7 @@ Two ways to deliver an area:
 `npm run gen` regenerates every generated part (exterior, interior, roof and statue placeholders) and then
 the four models. `tanah.glb` is a delivered model and is never overwritten. The exterior
 generator is split per part: `tools/generate/eksterior.mjs` (deck, walls, railing, usei posts),
-`eksterior-tiang.mjs` (plain and carved pillars) and `eksterior-tangga.mjs` (stairs). `tools/legacy/exterior-v1.mjs` is the generator of the very first layout
-and is kept for reference only.
+`eksterior-tiang.mjs` (plain and carved pillars) and `eksterior-tangga.mjs` (stairs).
 
 ### Textures
 

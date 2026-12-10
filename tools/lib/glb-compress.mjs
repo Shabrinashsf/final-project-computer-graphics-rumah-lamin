@@ -1,3 +1,5 @@
+// [RINGKASAN] Kompresi akhir model area untuk ukuran unduhan: geometri Draco, tekstur WebP.
+// Catatan teknis (Inggris) di bawah.
 // Final compression of a built area model (public/model/<area>.glb), for download size:
 //   - geometry: Draco (KHR_draco_mesh_compression), positions quantized to 16 bit, normals 10, UVs 12
 //   - textures: re-encoded as WebP (EXT_texture_webp), through Pillow

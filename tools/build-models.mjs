@@ -1,3 +1,6 @@
+// [RINGKASAN] PERAKITAN MODEL: membaca src/assembly/manifest.json, menyelesaikan letak tiap instance dengan solve.js
+// (anchor ditempel ke anchor), menggabungkan bagian (glb-merge.mjs), memampatkan area yang besar (glb-compress.mjs), dan menulis public/model/<area>.glb.
+// Catatan teknis (Inggris) di bawah.
 // Assembles the parts in parts/<area>/ (see src/assembly/manifest.json) and writes one GLB per
 // area to public/model/<area>.glb — the files the app loads. Run: npm run build:models
 //

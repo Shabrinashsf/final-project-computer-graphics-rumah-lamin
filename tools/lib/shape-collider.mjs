@@ -1,3 +1,6 @@
+// [RINGKASAN] Pembuat collider yang mengikuti bentuk benda: model disampel jadi kolom-kolom, lalu digabung menjadi beberapa kotak
+// (AABB), supaya pemain bisa berdiri di atas lengan tempat tidur atau lewat di kolong meja dengan tinggi yang benar.
+// Catatan teknis (Inggris) di bawah.
 // Shape-following colliders: a set of axis-aligned boxes that hugs the model instead of one box around all of it,
 // so a visitor standing on the arm of a bed or the lid of a chest stands at its real height, and the gap
 // under a table stays a gap.

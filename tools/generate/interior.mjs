@@ -1,3 +1,9 @@
+// [RINGKASAN] ASET: dinding dalam (pemisah dalam amin, tilong, dan atang), tiang_penyangga (lewat tiang-penyangga.mjs), dan rangka atap.
+// Dibuat dengan: kotak untuk dinding dan balok rangka (gording, kasau, balok bubungan), ExtrudeGeometry untuk tebeng
+// (penutup segitiga di ujung atap).
+// Rangka adalah dasar tempat atap (tim atap) dipasang; anchor_atap menentukan letak atap.
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // Generates the interior parts: dinding_dalam (inner walls), tiang_penyangga (the one carved
 // support post, placed in the tilong, the dalam amin and the usei — see tiang-penyangga.mjs) and rangka (the roof frame between the
 // wall/post tops and the roofs).

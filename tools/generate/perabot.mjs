@@ -1,3 +1,8 @@
+// [RINGKASAN] ASET: perabot tilong (tempat tidur, lemari, peti, meja, kursi, tikar, dan lain-lain), satu bagian per benda, dari model mentah
+// (parts/interior/raw/). Ukuran diskalakan ke meter, hadapnya diputar ke +z, segitiga disederhanakan, tekstur diperkecil.
+// Letak perabot di ruangan: tata-ruang.mjs.
+// Alur: generator (file ini) -> parts/<area>/*.glb -> npm run compress:parts -> npm run build:models -> public/model/<area>.glb -> dimuat viewer (src/viewer/assemble.js).
+// Catatan teknis (Inggris) di bawah.
 // Furniture parts for the side rooms (the "tilong"): one part per piece, built from the raw models in
 // parts/interior/raw/ (Sketchfab / hand made, any compression). Each part: origin at the centre of its footprint on the floor,
 // y up, its front (the side a person uses it from; for a bed the foot end) towards +z, colliders that follow its shape (none for the mat).
