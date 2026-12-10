@@ -1,6 +1,6 @@
-// Touch controls for walk mode: a stick (move), a jump button (also "up" for the spectator), a run toggle, and a drag on
-// the 3D view to look around. Only built on a touch screen (pointer: coarse) or with ?touch=1.
-// state: { x, y (stick, -1..1; y up = forward), run, jump }. look(dx, dy) is called with the drag in px.
+// KONTROL SENTUH untuk mode jalan: stik (bergerak), tombol lompat (juga "naik" untuk spectator), tombol lari, dan seret
+// pada tampilan 3D untuk melihat sekitar. Hanya dibuat di layar sentuh (pointer: coarse) atau dengan ?touch=1.
+// state: { x, y (stik, -1..1; y ke atas = maju), run, jump }. look(dx, dy) dipanggil dengan seretan dalam piksel.
 const STICK_R = 46;      // px the knob may travel from the centre
 const DEAD = 0.12;       // fraction of the travel that counts as "not touched"
 const RUN_AT = 0.92;     // pushing the stick this far (or the run toggle) runs

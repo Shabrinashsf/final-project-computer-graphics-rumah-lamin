@@ -1,6 +1,6 @@
-// Visitor settings: the schema with defaults, safe parsing of what localStorage holds (anything may be in
-// there: an older version, hand edits, garbage), and the quality plan derived from them. Pure logic, no DOM:
-// tested in Node (tests/ui.test.mjs). The panel that edits them is settings-panel.js.
+// PENGATURAN PENGUNJUNG: skema beserta nilai bawaan, pembacaan aman isi localStorage (bisa saja versi lama, hasil
+// ubahan tangan, atau sampah), dan rencana kualitas (qualityPlan) yang diturunkan darinya. Logika murni, tanpa DOM:
+// diuji di Node (tests/ui.test.mjs). Panel yang mengubahnya adalah settings-panel.js.
 
 export const SETTINGS_KEY = 'lamin.settings';
 export const SETTINGS_VERSION = 1;

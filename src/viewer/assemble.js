@@ -1,5 +1,13 @@
-// Loads the area models (public/model/<area>.glb). Every top-level node of a model is one
-// instance; its extras ({ component, placeholder }) end up in userData via GLTFLoader.
+// MEMUAT DAN MERAKIT MODEL RUMAH.
+//   Apa      Mengunduh public/model/<area>.glb (eksterior, interior, atap, props), menyatukannya jadi satu scene,
+//            lalu menyiapkannya untuk digambar: bayangan, kotak tabrakan, titik lampu, dan GPU instancing.
+//   Aset     SEMUA aset rumah masuk lewat sini. Tiap node tingkat atas dalam GLB = satu instance bagian
+//            (mis. 'tiang_depan', 'lampu_dalam_01'). Extras ({ component, placeholder }) masuk ke userData.
+//            Bagian-bagian itu dibuat oleh tools/generate/*.mjs dan dirakit tools/build-models.mjs
+//            menurut src/assembly/manifest.json.
+//   Konsep   GLTFLoader + kompresi Draco, GPU instancing (InstancedMesh), castShadow/receiveShadow,
+//            kotak tabrakan (Box3) dari mesh col_*, titik cahaya dari node anchor_cahaya.
+//   Hasil    assemble() -> { root, instanceGroups, instances, parts, colliders, lamps, lampCores, decor, chunks, instanced }
 import { Box3, Group, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { chunkBigMeshes } from './chunk.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -90,8 +98,11 @@ export async function assemble(onProgress = () => {}) {
     decor.push({ id: `${inst.name}:${n.name}`, key: m[1] === 'hudoq' ? 'topeng_hudoq' : 'mandau', box: box.expandByScalar(0.03) });
   });
 
+  // Atap sirap yang sangat besar dipotong jadi sel 8 m agar frustum culling bisa melewatkan yang di luar pandangan (chunk.js).
   const chunks = chunkBigMeshes(root);
 
+  // Mesh berawalan col_ = kotak tabrakan: disembunyikan, hanya kotak dunianya yang disimpan untuk fisika jalan (walk/collision.js).
+  // Mesh lain: melempar dan menerima bayangan.
   // col_* meshes: hidden, world boxes collected for walking. Everything else casts/receives shadows.
   const colliders = [];
   root.traverse((n) => {
@@ -107,6 +118,7 @@ export async function assemble(onProgress = () => {}) {
       n.receiveShadow = !n.userData.bigMesh;
     }
   });
+  // Titik cahaya lampion: node anchor_cahaya milik tiap instance lampu (aset: tools/generate/lampu.mjs), dibaca sebelum instancing.
   // lamp light points (anchor_cahaya of every lampu instance), read before instancing
   const lamps = [];
   root.traverse((n) => {
@@ -116,6 +128,7 @@ export async function assemble(onProgress = () => {}) {
     while (inst.parent && inst.parent.parent !== root) inst = inst.parent;
     lamps.push({ id: inst.name, position: n.getWorldPosition(new Vector3()), node: n });
   });
+  // GPU instancing: salinan identik (tiang, braket, ...) digabung jadi satu draw call.
   const instanced = instanceRepeats(root);
   const lampCores = [];
   root.traverse((n) => { if (n.isMesh && n.name.startsWith('lampu_cahaya')) lampCores.push(n); });

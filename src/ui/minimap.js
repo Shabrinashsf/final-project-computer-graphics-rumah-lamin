@@ -1,5 +1,6 @@
-// The mini-map shown while walking: the floor plan (rooms.js ROOM_RECTS), the room the visitor is in lit, and an arrow for
-// where they stand and look. North up = the back of the house up, so "forward" at yaw 0 (looking down -Z) points up the map.
+// DENAH KECIL saat berjalan: denah lantai (ROOM_RECTS di rooms.js), ruang tempat pengunjung berdiri menyala, dan
+// panah untuk posisi dan arah pandang. Utara ke atas = bagian belakang rumah di atas, jadi "maju" pada yaw 0 (menghadap -Z) menunjuk ke atas.
+// Digambar dengan SVG (bukan WebGL), jadi tidak membebani render 3D.
 import { ROOM_RECTS, roomRectAt } from './rooms.js';
 
 const NS = 'http://www.w3.org/2000/svg';

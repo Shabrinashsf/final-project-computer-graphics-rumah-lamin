@@ -1,14 +1,13 @@
-// Outdoor surroundings: a physically based daytime sky, the image-based (environment) light made
-// from it, and a far ground that runs out to the horizon and fades into the sky's haze.
+// LINGKUNGAN LUAR: langit fisik, cahaya ambient dari langit itu, dan tanah jauh sampai horizon.
+//   Konsep   Shader langit Preetham (Sky), cube map (CubeCamera), LightProbe (spherical harmonics), kabut.
 //
-// Everything expensive happens ONCE at start-up: the Sky shader (scattering + clouds) is rendered
-// into a cube texture that becomes the background (a single texture lookup per sky pixel afterwards),
-// and the same sky above a grass-coloured ground is reduced to a LightProbe (spherical harmonics): the
-// sky-coloured ambient light at the cost of a few multiply-adds per pixel. A full environment map
-// (scene.environment) looked the same on these rough woods but almost doubled the frame time, because
-// every material then samples a cube map per pixel.
-// The fog colour is the average colour of the baked sky just above the horizon, so distant ground
-// dissolves into the sky instead of ending in a line.
+// Semua kerja mahal dilakukan SEKALI saat start-up:
+//   - Shader Sky (hamburan atmosfer + awan) dibakar ke sebuah cube map yang jadi latar belakang
+//     (setelah itu satu pembacaan tekstur per piksel langit).
+//   - Langit yang sama di atas tanah rumput direduksi jadi LightProbe (spherical harmonics): cahaya ambient
+//     berwarna langit dengan biaya beberapa perkalian per piksel. Environment map penuh (scene.environment)
+//     tampak sama pada kayu kasar ini, tetapi hampir menggandakan waktu frame karena tiap material membaca cube map.
+//   - Warna kabut = warna rata-rata langit tepat di atas horizon, sehingga tanah jauh larut ke langit, bukan berujung garis.
 import {
   CircleGeometry, Color, CubeCamera, FloatType, HalfFloatType, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   LightProbe, RingGeometry, Scene, WebGLCubeRenderTarget,
@@ -92,6 +91,7 @@ export function createEnvironment(renderer, scene, { sunDirection }) {
   const skyScene = new Scene();
   skyScene.add(sky);
 
+  // Langit dibakar sekali ke cube map (CubeCamera): jadi latar belakang dengan satu pembacaan tekstur per piksel.
   // background: the sky baked into a cube map once
   const skyTarget = new WebGLCubeRenderTarget(ENV.skySize, { type: HalfFloatType, generateMipmaps: false });
   new CubeCamera(0.1, 1000, skyTarget).update(renderer, skyScene);
@@ -110,6 +110,7 @@ export function createEnvironment(renderer, scene, { sunDirection }) {
   new CubeCamera(0.1, 1000, envTarget).update(renderer, envScene);
   // The probe is in the scene from the start (so the light count, and with it every shader, never changes);
   // its coefficients arrive a moment later: the generator reads the cube back asynchronously.
+  // LightProbe = cahaya ambient dari langit lewat spherical harmonics: beberapa perkalian per piksel, jauh lebih murah daripada environment map.
   const probe = new LightProbe();
   probe.name = 'langit_ambient';
   scene.add(probe);
@@ -120,6 +121,7 @@ export function createEnvironment(renderer, scene, { sunDirection }) {
   sky.geometry.dispose(); sky.material.dispose();
   disc.geometry.dispose(); disc.material.dispose();
 
+  // Tanah jauh: cincin rumput datar dari dalam lempeng tanah sampai horizon (RingGeometry), tanpa bayangan.
   // far ground: a flat grass ring from inside the tanah slab out to the horizon. No shadows: the sun's
   // shadow camera only covers the house anyway, and it would cost a shadow lookup per ground pixel.
   const far = new Mesh(

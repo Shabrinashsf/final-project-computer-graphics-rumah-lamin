@@ -1,7 +1,7 @@
-// The visitor UI around the 3D view: the compact bar (mode, Night, Lamps, Info, ⚙), the settings panel and the
-// developer section. It owns the settings (settings.js: stored in localStorage) and hands every change to the viewer
-// through onApply(settings, key) (key: the changed setting, or null for "all of them": start-up and reset).
-// The markup is in index.html; this wires it up.
+// ANTARMUKA PENGUNJUNG di sekitar tampilan 3D: bilah ringkas (mode, Malam, Lampu, Info, ⚙), panel pengaturan, dan
+// bagian pengembang. Ia memegang pengaturan (settings.js: disimpan di localStorage) dan meneruskan tiap perubahan ke viewer
+// lewat onApply(settings, key) (key: pengaturan yang berubah, atau null untuk "semuanya": start-up dan reset).
+// Markup-nya ada di index.html; file ini menghubungkannya.
 import { DEFAULTS, applyChange, loadSettings, saveSettings, TEXT_SCALE } from './settings.js';
 import { createSettingsPanel } from './settings-panel.js';
 

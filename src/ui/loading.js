@@ -1,6 +1,6 @@
-// The loading screen (markup and critical CSS live in index.html so it shows before this bundle is parsed).
-// set(fraction, label): progress 0..1 and the stage line; done(): fades it out (at least MIN_SHOWN ms after the page opened) and removes it.
-// Animations are CSS transitions on clip-path / opacity: they keep running while the main thread is busy compiling shaders.
+// LAYAR LOADING (markup dan CSS kritisnya ada di index.html agar tampil sebelum bundel ini selesai diurai).
+// set(fraction, label): kemajuan 0..1 dan baris tahap; done(): memudarkannya (paling cepat MIN_SHOWN ms setelah halaman dibuka) lalu menghapusnya.
+// Animasinya transisi CSS pada clip-path / opacity: tetap berjalan walau thread utama sibuk mengompilasi shader.
 const MIN_SHOWN = 600;
 const FADE = 500;
 const FACTS = [

@@ -70,7 +70,7 @@
 .ui-persp button[aria-pressed="true"] { color: #fff6df; background: rgb(230 192 99 / 22%); border-color: rgb(230 192 99 / 55%); }
 .ui-persp kbd { margin-left: 4px; }
 
-/* the help line under the bar: a small pill, fades out a few seconds after a mode change (main.js adds .is-faded) */
+/* the help line under the bar: a small pill, fades out a few seconds after a mode change (hints.js adds .is-faded) */
 .ui-help {
   position: absolute; top: 58px; left: 12px; z-index: 4; margin: 0; max-width: min(780px, calc(100% - 24px));
   padding: 0.3em 0.9em; font: calc(12px * var(--ui-scale)) / 1.5 var(--ui-font); color: var(--ui-ink);

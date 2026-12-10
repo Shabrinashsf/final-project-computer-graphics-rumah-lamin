@@ -1,10 +1,12 @@
-// The info system: one way to discover and read about the hotspots and the collection pieces (items.js builds the list).
-//   markers   small HTML pins placed on each item's anchor (projected every rendered frame), faded by distance
-//   focus     orbit: the piece under the mouse; walk: the piece / hotspot the crosshair rests on within reach (its pin is marked, no outline)
-//   card      a small card beside the object with a leader line (DOM + SVG); "Selengkapnya" opens the full side panel
-//   panel     the existing collection panel (#koleksi, koleksi.js renderPanel); hotspots use the same layout
-// The viewer renders on demand: hover only asks for a frame when the hovered item changes, and everything here is
-// repositioned from frame() which the viewer calls after each rendered frame.
+// SISTEM INFO: satu cara menemukan dan membaca info hotspot dan benda pamer (items.js menyusun daftarnya).
+//   penanda   pin HTML kecil di titik jangkar tiap benda (diproyeksikan ke layar tiap frame), memudar menurut jarak
+//   fokus     orbit: benda di bawah mouse; jalan: benda/hotspot yang dibidik titik silang dalam jangkauan
+//   kartu     kartu kecil di samping benda dengan garis penunjuk (DOM + SVG); "Selengkapnya" membuka panel samping penuh
+//   panel     panel koleksi (#koleksi, koleksi.js renderPanel); hotspot memakai tata letak yang sama
+//   Konsep    Proyeksi titik 3D ke layar (Vector3.project), raycasting untuk memilih benda, uji penghalang
+//             (dinding/atap) agar penanda tak tembus.
+// Viewer menggambar sesuai permintaan: hover hanya meminta frame bila benda yang disorot berganti, dan semua yang ada
+// di sini diposisikan ulang dari frame() yang dipanggil viewer setelah tiap frame digambar.
 import { Box3, Ray, Raycaster, Vector2, Vector3 } from 'three';
 import { renderPanel } from '../viewer/koleksi.js';
 import { aimTarget, findItem, markerState, placeCard, placeLabels } from './items.js';

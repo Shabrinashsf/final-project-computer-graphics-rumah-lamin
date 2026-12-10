@@ -1,18 +1,17 @@
-// Procedural gait for the walk-mode character: walking, running, idle, jumping and landing.
-// Pure: numbers in, numbers out (no scene objects), so it runs and is tested in Node.
+// GERAK JALAN PROSEDURAL karakter: berjalan, berlari, diam, melompat, dan mendarat. Murni: angka masuk, angka keluar
+// (tanpa objek scene), jadi bisa dijalankan dan diuji di Node. Hasilnya dipasang ke sendi karakter oleh character.js.
+//   Konsep   Animasi prosedural (tanpa file animasi), IK dua tulang untuk kaki, fase langkah.
 //
-// Frame: the character's root, origin on the ground under the body, +Y up, +Z the way the body faces,
-// +X the character's LEFT. Angles are three.js Euler angles (radians) for the rig in character.js:
-//   hips / shoulders: order 'ZXY' (rz = swing the limb sideways, rx = swing it fore/aft),
-//   rx > 0 swings a hanging limb BACKWARDS (a leg forward has rx < 0), knees bend with rx > 0,
-//   elbows bend with rx < 0, rz > 0 moves a hanging limb towards +X (outwards for the left side).
+// Kerangka: akar karakter, titik asal di tanah di bawah badan, +Y atas, +Z arah hadap badan, +X sisi KIRI karakter.
+// Sudut adalah sudut Euler three.js (radian) untuk rig di character.js:
+//   pinggul / bahu: urutan 'ZXY' (rz = ayun ke samping, rx = ayun depan-belakang);
+//   rx > 0 mengayun anggota yang menggantung ke BELAKANG (kaki ke depan: rx < 0), lutut menekuk dengan rx > 0,
+//   siku menekuk dengan rx < 0.
 //
-// How the feet stay planted: the gait phase advances with the distance actually travelled
-// (phase += distance / cycleLength), and during stance a foot's contact point moves backwards in the
-// root frame by exactly the stance distance (stance fraction * cycle length) while the phase covers the
-// stance fraction, so in the world it does not move. The legs are then solved with two-bone IK towards
-// those foot targets, and the pelvis is lowered whenever a planted foot would otherwise be out of reach,
-// so the IK never has to let a planted foot slip.
+// Kenapa kaki tidak "meluncur": fase langkah maju sesuai jarak yang benar-benar ditempuh
+// (fase += jarak / panjangSiklus). Saat kaki menapak, titik kontaknya bergeser mundur pada kerangka akar persis
+// sebesar jarak tapak, sehingga di dunia ia diam. Kaki lalu dihitung dengan IK dua tulang ke target itu, dan
+// pelvis diturunkan bila kaki yang menapak terlalu jauh, jadi IK tak pernah membiarkan kaki yang menapak tergelincir.
 
 export const BODY = {
   thigh: 0.41, shin: 0.40,      // hip -> knee -> ankle (m)

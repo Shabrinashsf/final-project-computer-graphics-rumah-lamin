@@ -1,9 +1,10 @@
 import { Box3, BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3 } from 'three';
 
-// A huge mesh (the shingle roof: four colours, each spread over the whole roof) is never outside the
-// camera's view, so frustum culling cannot skip any of it. Cut it into cells of CHUNK m: each cell is
-// a mesh of its own with its own bounds, sharing the vertex buffers of the original (only the index
-// differs), so the GPU memory stays the same and the cells out of view are not drawn.
+// MEMOTONG MESH RAKSASA jadi sel-sel kecil supaya frustum culling bisa bekerja.
+//   Aset     Atap sirap (tools/generate/roof_tiles.py): empat warna, masing-masing tersebar di seluruh atap, jadi satu mesh
+//            tak pernah berada di luar pandangan kamera dan culling tak bisa melewatkan bagiannya.
+//   Cara     Dipotong jadi sel seluas CHUNK meter: tiap sel adalah mesh sendiri dengan batasnya sendiri, memakai buffer
+//            vertex asli (hanya indeksnya yang beda), jadi memori GPU tetap sama dan sel di luar pandangan tidak digambar.
 export const CHUNK = 8, CHUNK_MIN_TRIANGLES = 20000;
 export function chunkBigMeshes(root) {
   const big = [];

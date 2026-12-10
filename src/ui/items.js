@@ -1,7 +1,7 @@
-// One list of "things with information" for the info system (info.js): the hotspots (a point) and the collection
-// pieces (a world box), each as { id, srcId, kind, title, chip, origin, summary, full, anchor, box }.
-// Also the rules the markers follow (visibility, fade by distance) and where the card goes on screen.
-// Pure logic on plain {x, y, z} / {min, max} objects (three's Vector3 / Box3 fit): tested in Node (tests/ui.test.mjs).
+// DAFTAR "BENDA BERINFO" untuk sistem info (info.js): hotspot (satu titik) dan benda pamer (satu kotak dunia), masing-masing
+// { id, srcId, kind, title, chip, origin, summary, full, anchor, box }. Juga aturan penanda (terlihat atau tidak,
+// memudar menurut jarak) dan di mana kartu diletakkan di layar.
+// Logika murni pada objek {x, y, z} / {min, max} (Vector3 / Box3 three cocok): diuji di Node (tests/ui.test.mjs).
 
 export const AREA_LABEL = { eksterior: 'Eksterior', interior: 'Interior', atap: 'Atap', props: 'Perlengkapan' };
 

@@ -1,6 +1,6 @@
-// Which room of the house a world position is in, for the room name chip while walking. The names are the visitor's:
-// the middle (x -7..7) is the dalam amin, the sides (x ±7..15) the tilong, the veranda in front the usei, the back annex the atang.
-// (The lamp code names its zones the other way round: lamps.js zoneOf, left alone.) null: outside the house.
+// RUANGAN: ruang mana pada rumah yang berisi sebuah posisi dunia (untuk chip nama ruang saat berjalan) dan denah untuk
+// denah kecil. Nama-namanya menurut pengunjung: tengah (x -7..7) = dalam amin, sisi (x ±7..15) = tilong, serambi
+// depan = usei, bangunan belakang = atang. (Kode lampu menamai zona sebaliknya: lamps.js zoneOf, dibiarkan.) null: di luar rumah.
 export function roomAt(x, z) {
   if (Math.abs(x) > 15.2 || z > 7.2 || z < -15.2) return null;
   if (z > 0) return 'Usei';

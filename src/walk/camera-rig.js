@@ -1,6 +1,10 @@
-// Camera perspectives while walking: first person (fpp), third person (tpp) and a free-flying spectator.
-// Pure maths on plain {x, y, z} objects and the collider AABB list (only .min/.max are read): no scene,
-// testable in Node. The view direction (yaw, pitch) is the camera's own (mouse look via pointer lock).
+// KAMERA SAAT BERJALAN: orang pertama (fpp), orang ketiga (tpp), dan spectator yang terbang bebas.
+//   fpp        kamera di mata karakter, dengan goyangan kepala kecil mengikuti langkah (gait.js)
+//   tpp        kamera di belakang dan atas bahu kanan, mengitari karakter mengikuti mouse;
+//              kamera maju bila ada dinding atau atap di antaranya (uji sinar terhadap kotak tabrakan)
+//   spectator  kamera bebas tanpa tabrakan; karakter tetap di tempatnya
+// Matematika murni pada objek {x, y, z} dan daftar AABB collider (hanya .min/.max dibaca): tanpa scene, bisa diuji di Node.
+// Arah pandang (yaw, pitch) milik kamera sendiri (mouse look lewat pointer lock).
 import { headBob } from './gait.js';
 
 export const PERSPECTIVES = ['fpp', 'tpp', 'spectator'];

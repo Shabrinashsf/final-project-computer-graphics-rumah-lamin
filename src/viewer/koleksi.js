@@ -1,7 +1,8 @@
-// Collection info: the pieces on display in the dalam amin can be looked at (orbit: click; walk: look at it within reach, press E)
-// and a side panel shows their info from public/data/koleksi.json ({ alias: { component: key }, items: { key: { judul, asal, ukuran?,
-// bahan, penempatan, makna, motif: [{ nama, arti }], sumber, draft } } }).
-// A piece is found by a ray against its box (from the part's mesh bounds and the instance matrix), so GPU instancing does not matter.
+// INFO BENDA PAMER (koleksi) di dalam dalam amin. Orbit: klik benda; jalan: bidik dalam jangkauan lalu tekan E.
+//   Data     public/data/koleksi.json: { alias: { komponen: kunci }, items: { kunci: { judul, asal, bahan, penempatan, makna, motif, sumber, draft } } }
+//   Konsep   Raycasting: benda ditemukan dengan sinar terhadap kotaknya (dari batas mesh bagian dan matriks instance),
+//            jadi GPU instancing tidak jadi masalah.
+//   Aset     Benda pamer dibuat oleh tools/generate/koleksi.mjs dan perabot.mjs.
 import { Box3, Matrix4, Vector3 } from 'three';
 
 export async function loadKoleksi(base) {

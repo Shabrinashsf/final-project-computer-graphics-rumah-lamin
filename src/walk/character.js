@@ -1,8 +1,10 @@
-// The walk-mode character: an adult man about 1.72 m tall, built from spheres and capsules on a joint
-// hierarchy (pelvis -> spine -> chest -> neck -> head, chest -> shoulders -> elbows -> wrists,
-// pelvis -> hips -> knees -> ankles) and posed every frame from gait.js. Plain clothes, cheap
-// materials, low segment counts. It casts no shadow into the (static) sun shadow map: a soft blob
-// decal on the ground stands in for its shadow.
+// KARAKTER MODE JALAN: pria dewasa sekitar 1,72 m, dibangun dari bola dan kapsul pada hierarki sendi
+// (pelvis -> spine -> chest -> neck -> head; chest -> bahu -> siku -> pergelangan; pelvis -> pinggul -> lutut ->
+// pergelangan kaki) dan diberi pose tiap frame dari gait.js. Baju polos, material murah, segmen sedikit.
+//   Konsep   Transformasi hierarkis (Object3D bersarang: memutar sendi memutar semua yang di bawahnya),
+//            CapsuleGeometry/SphereGeometry, MeshStandardMaterial.
+//   Bayangan Karakter TIDAK melempar bayangan ke peta bayangan matahari yang statis; bayangan semu (blob) berupa
+//            bidang lembut di tanah yang menggantikannya.
 import {
   CapsuleGeometry, DataTexture, Group, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D,
   PlaneGeometry, SphereGeometry, SRGBColorSpace,
@@ -18,6 +20,7 @@ export const LOOK = {
 };
 
 // a capsule hanging from its joint: from y = 0 down to y = -len (the rounded ends overlap the joints)
+// Anggota badan = CapsuleGeometry yang digantung pada sendi (Object3D): memutar sendi memutar seluruh anggota di bawahnya.
 function limb(parent, mat, r, len, { sx = 1, sz = 1, y0 = 0 } = {}) {
   const m = new Mesh(new CapsuleGeometry(r, Math.max(0.001, len - r * 0.6), 3, 10), mat);
   m.position.y = y0 - len / 2;
@@ -41,6 +44,7 @@ function joint(name, parent, [x, y, z], order = 'XYZ') {
   return o;
 }
 
+// Membangun seluruh badan: material, lalu bagian-bagiannya dipasang ke sendi. Letak dan ukuran bagian mengikuti BODY di gait.js.
 export function createCharacter() {
   const mat = (color, roughness = 0.85) => new MeshStandardMaterial({ color, roughness, metalness: 0 });
   const M = { skin: mat(LOOK.skin, 0.7), hair: mat(LOOK.hair, 0.9), shirt: mat(LOOK.shirt), trousers: mat(LOOK.trousers), shoes: mat(LOOK.shoes, 0.6) };
@@ -105,6 +109,7 @@ export function createCharacter() {
 }
 
 // Apply a gaitPose() result to the rig.
+// Memasang hasil gaitPose() (sudut tiap sendi) ke rig, tiap frame.
 export function applyPose(ch, pose) {
   const j = ch.joints;
   j.pelvis.position.set(pose.pelvis.x, pose.pelvis.y, pose.pelvis.z);
@@ -117,6 +122,8 @@ export function applyPose(ch, pose) {
 }
 
 // Soft round shadow on the ground under the character (transparent, casts nothing, writes no depth).
+// Bayangan semu: tekstur lingkaran lembut (DataTexture 64x64) pada bidang di lantai; transparan, tanpa depth write,
+// dengan polygonOffset supaya tidak berkedip bertumpuk dengan lantai.
 export function createBlobShadow() {
   const N = 64, data = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {

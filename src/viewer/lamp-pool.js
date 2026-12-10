@@ -1,14 +1,13 @@
-// The lantern light pool: a few real lights (POOL.size, constant, so the shaders never change) that are moved to the
-// lanterns nearest to the visitor. Pure logic, no three.js: tested in Node (tests/perf.test.mjs).
+// KOLAM CAHAYA LAMPION: beberapa cahaya nyata (POOL.size, jumlahnya tetap agar shader tak berubah) yang dipindah ke
+// lampion terdekat pengunjung. Logika murni (tanpa three.js), diuji di Node (tests/perf.test.mjs).
 //
-// The `shadows` first slots are the shadow-casting lights: they hold the nearest lanterns. The other slots hold the next
-// nearest. A lantern that falls out of range fades its light out (POOL.fade seconds), the slot then moves to a nearer
-// lantern and fades in; a lantern keeps its slot while it stays inside the range plus a margin of one rank, so walking
-// along the border between two lanterns does not make the lights flicker between them.
+// `shadows` slot pertama adalah cahaya pelempar bayangan: memegang lampion terdekat. Lampion yang keluar jangkauan
+// meredupkan cahayanya (POOL.fade detik), slotnya pindah ke lampion yang lebih dekat dan menyala lagi. Lampion
+// mempertahankan slotnya selama masih dalam jangkauan ditambah margin satu peringkat, jadi berjalan di batas dua
+// lampion tidak membuat cahaya berkedip.
 //
-// A lantern of another room (zone) counts POOL.zonePenalty metres further away: its light would only come through a wall.
-// A lantern further than POOL.reach (its light's radius plus how far the visitor sees into the lit part) is not used at
-// all: a slot with no lantern in reach stays dark.
+// Lampion di ruang lain (zone) dihitung POOL.zonePenalty meter lebih jauh: cahayanya hanya akan menembus dinding.
+// Lampion lebih jauh dari POOL.reach tidak dipakai sama sekali.
 
 export const POOL = { size: 4, shadows: 2, fade: 0.35, zonePenalty: 10, reach: 10, moved: 0.05 };
 

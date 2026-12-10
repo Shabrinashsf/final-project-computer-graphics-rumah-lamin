@@ -1,5 +1,5 @@
-// The settings panel (⚙ Pengaturan): a form built from the schema in settings.js. It only edits; the caller stores
-// and applies (hud.js → onChange). Every control is a real <input>/<select> with a <label>, so it works by keyboard.
+// PANEL PENGATURAN (⚙ Pengaturan): formulir yang dibangun dari skema di settings.js. Ia hanya mengubah; pemanggil yang
+// menyimpan dan menerapkan (hud.js -> onChange). Tiap kontrol adalah <input>/<select> asli dengan <label>, jadi bisa dipakai lewat keyboard.
 import { DEFAULTS, SCHEMA } from './settings.js';
 
 const LAYOUT = [

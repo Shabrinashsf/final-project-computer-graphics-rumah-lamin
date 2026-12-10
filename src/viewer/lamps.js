@@ -1,33 +1,25 @@
-// Hanging lantern lights. Every lampu instance carries an `anchor_cahaya` node at the centre of
-// its glowing core (the lantern itself always glows: emissive material).
+// CAHAYA LAMPION. Tiap instance `lampu` punya node `anchor_cahaya` di pusat inti pijarnya (lampionnya sendiri
+// selalu menyala: material emissive). Aset lampion: tools/generate/lampu.mjs.
 //
-// Default: one light per lantern (18), each a CHILD of its lantern's `anchor_cahaya` node, so the light sits exactly in
-// the lantern and follows it wherever the lantern (its instance) is moved. Every lantern of a closed room (tilong, amin,
-// atang) casts shadows (9 static maps: they keep the rooms apart and show the furniture's shadows), the open usei's
-// do not. Lighting and shadows are the same wherever the visitor is, near or far: nothing is switched on or off by distance.
+// Mode bawaan: satu PointLight per lampion (18). Tiap cahaya menjadi ANAK node anchor_cahaya lampionnya, sehingga
+// letaknya tepat di lampion dan ikut bila lampion dipindah. Semua lampion di ruang tertutup (tilong, amin, atang)
+// melempar bayangan (9 peta statis: menjaga cahaya tiap ruang tak bocor dan memperlihatkan bayangan perabot);
+// usei yang terbuka tidak. Cahaya dan bayangan sama di mana pun pengunjung berdiri, dekat maupun jauh.
 //
-// The cheaper tier (LAMP.pool, `?pool=1`, quality "Rendah", and what the governor switches to when frames get slow): a POOL of
-// 4 real lights, 2 of them casting shadows, moved to the lanterns nearest to the visitor (lamp-pool.js; each light sits at
-// its lantern's anchor_cahaya node and follows it if it is moved). The lanterns far from the visitor are not lit then.
-// `updateLamps` moves the pool every frame.
+// Mode lebih murah (LAMP.pool, ?pool=1, kualitas "Rendah", dan langkah pertama governor saat gambar tersendat):
+// KOLAM 4 cahaya nyata (2 melempar bayangan) yang dipindah ke lampion terdekat pengunjung (lamp-pool.js).
+// Lampion yang jauh tidak menyala. updateLamps() menggeser kolam tiap frame.
 //
-// `?merge=1` (LAMP.merge = true) is the cheaper old behaviour: in a forward renderer every point light
-// costs every pixel, so the 18 lanterns are merged into 8 lights, one per room half, each at the
-// centroid of its lanterns with their summed intensity (it does not sit in a lantern; the node binding is lost):
+// ?merge=1 (LAMP.merge): mode lama, 18 lampion digabung jadi 8 cahaya (satu per setengah ruang, di titik tengah).
 //
-//   tilong kiri / kanan   2 lanterns each (the posts at x ±2.5)
-//   amin kiri / kanan     2 lanterns each (the posts at x ±11)
-//   usei kiri / kanan     4 lanterns each (the posts)
-//   usei tengah           1 lantern (under the raised middle tie beam)
-//   atang                 1 lantern
-//
-// A point-light shadow is six extra depth renders and, per pixel, five more texture reads, so the lights
-// that cast shadows are those of `LAMP.shadowZones` (all rooms by default). The house does not move, so
-// those shadow maps are rendered once and again only when something changes (`refreshShadows`), not every
-// frame; the governor (perf.js) turns lamp shadows off when the frames get slow.
+// Konsep   PointLight fisik (decay 2), peta bayangan kubus (6 sisi per cahaya), bayangan statis:
+//          digambar sekali dan diperbarui hanya bila ada perubahan (refreshShadows), bukan tiap frame.
+//          Pada forward renderer tiap cahaya membebani tiap piksel, karena itu jumlahnya dibatasi.
 import { PointLight, Vector3 } from 'three';
 import { POOL, createPool, rankLamps, stepPool } from './lamp-pool.js';
 
+// Pengaturan cahaya lampion (PointLight): warna hangat, intensitas (candela), jarak jangkau, peredupan (decay 2 = fisik),
+// dan ukuran peta bayangan tiap cahaya.
 export const LAMP = {
   color: 0xffb35c,        // warm, oil-lamp-like
   intensity: 38,          // candela per lantern at night (physically based, decay 2); one light per lantern, so 50 was too bright
@@ -55,6 +47,7 @@ export function zoneOf(p) {
 }
 
 export function createLampLights(scene, positions, focus = { x: 0, y: 3, z: -3 }) {
+  // Membuat satu PointLight beserta peta bayangannya (kubus 6 sisi, 512 px, statis: autoUpdate = false).
   const make = (zone, key, n, distance) => {
     const l = new PointLight(LAMP.color, LAMP.intensity * n, distance, LAMP.decay);
     l.name = `cahaya_${key}`;
@@ -90,6 +83,7 @@ export function createLampLights(scene, positions, focus = { x: 0, y: 3, z: -3 }
       seen.set(key, k + 1);
       const l = make(zone, `${key}_${String(k + 1).padStart(2, '0')}`, 1, LAMP.distanceSingle);
       l.userData.primary = LAMP.allShadows || k === 0;   // every lantern of a closed room casts shadows (LAMP.shadowZones), or the first of a room half only
+      // Cahaya dijadikan anak node anchor_cahaya: ikut bergerak bersama lampionnya.
       if (node) { node.add(l); l.userData.bound = node; } else { l.position.copy(position); scene.add(l); }
       return l;
     });
@@ -114,6 +108,7 @@ export function createLampLights(scene, positions, focus = { x: 0, y: 3, z: -3 }
 // Move the pool to the lanterns nearest to `focus` ({ x, y, z }: the visitor's eye while walking, the orbit target in orbit
 // mode) and fade the lights. Returns true while a fade or a move is under way (the viewer must draw those frames).
 // Does nothing for the other lamp modes. `force` skips the "the focus has not moved" shortcut.
+// (Hanya mode kolam) tiap frame: pilih lampion terdekat pengunjung, pindahkan cahaya ke sana, dan atur fade-nya.
 export function updateLamps(lights, focus, dt, force = false) {
   const lp = lights.pool;
   if (!lp) return false;
@@ -145,6 +140,7 @@ export function disposeLampLights(lights) {
 }
 
 // on: lamps lit; shadows: the shadow zones cast shadows; night: full strength; cores: the lanterns' glowing core meshes
+// Menyalakan/mematikan lampu, bayangan, dan menyesuaikan intensitas siang/malam.
 export function setLamps(lights, cores, { on, shadows, night }) {
   for (const l of lights) {
     l.visible = on;
