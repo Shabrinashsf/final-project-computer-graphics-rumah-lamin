@@ -12,13 +12,14 @@
 //   9. siap               state.ready = true; layar loading hilang
 //
 // Opsi URL yang dibaca di sini: ?noroof ?walk ?koleksi=<id> ?info=<id> ?hover=<id> (lihat url-options.js).
-import { Box3, MeshDepthMaterial, RGBADepthPacking } from 'three';
+import { Box3, Matrix4, MeshDepthMaterial, RGBADepthPacking } from 'three';
 import { assemble } from './assemble.js';
+import { skipLanternLights } from './environment.js';
 import { makeAnchorHelpers, makeColliderHelpers, preparePlaceholderMaterials } from './debug.js';
 import { runCheck } from './report.js';
 import { loadHotspots, makeHotspotMarkers } from './hotspots.js';
 import { loadKoleksi, makeTargets } from './koleksi.js';
-import { createLampLights, updateLamps } from './lamps.js';
+import { createLampLights, setLamps, updateLamps } from './lamps.js';
 import { house } from './house.js';
 import { DEBUG, params } from './url-options.js';
 import { makeBlockedTest } from '../ui/info.js';
@@ -38,6 +39,47 @@ function roofBlocked(a, b) {
     if (x > box.min.x && x < box.max.x && z > box.min.z && z < box.max.z) return true;
   }
   return false;
+}
+
+// OPTIMASI: benda yang seluruhnya di luar denah rumah (pohon, semak, taman, air mancur, sepeda, ...) tak terjangkau
+// cahaya lentera di dalam rumah, jadi materialnya memakai shader tanpa lampu titik (environment.js, skipLanternLights).
+// Material yang juga dipakai benda di dalam / dekat rumah tidak diubah, agar cahaya lentera di sana tetap benar.
+const NEAR_HOUSE = new Box3().set({ x: -17, y: -5, z: -17 }, { x: 17, y: 20, z: 9.5 });   // denah + tangga + sedikit margin
+// Benda berulang (mis. 6 pohon) adalah satu InstancedMesh yang kotaknya membentang ke seluruh halaman, jadi tiap
+// salinan (instance) diperiksa sendiri-sendiri.
+const _inst = new Matrix4();
+function nearHouse(o, box) {
+  if (!o.isInstancedMesh) return box.setFromObject(o).intersectsBox(NEAR_HOUSE);
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  for (let i = 0; i < o.count; i++) {
+    o.getMatrixAt(i, _inst);
+    if (box.copy(o.geometry.boundingBox).applyMatrix4(_inst.premultiply(o.matrixWorld)).intersectsBox(NEAR_HOUSE)) return true;
+  }
+  return false;
+}
+function outdoorSkipsLanterns(root) {
+  root.updateMatrixWorld(true);
+  const outside = new Set(), near = new Set(), box = new Box3();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const set = nearHouse(o, box) ? near : outside;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) set.add(m);
+  });
+  let n = 0;
+  for (const m of outside) if (!near.has(m) && m.isMeshStandardMaterial) { skipLanternLights(m); m.needsUpdate = true; n++; }
+  return n;   // jumlah material yang tidak lagi menghitung lentera (house.outdoorMaterials)
+}
+
+// ?env=0 (pengukuran): sembunyikan lingkungan tambahan (taman, pohon, rumput 3D, gunung, hutan jauh) untuk
+// membandingkan kelancaran dengan versi tanpa lingkungan itu di perangkat yang sama.
+// (awalan nama mesh dari tools/generate/props.mjs; tidak ada bagian rumah yang namanya berawalan sama)
+const ENV_PARTS = ['pohon_', 'palem', 'semak', 'bunga', 'batu', 'jalur_batu', 'plang', 'taman', 'tanah_petak', 'bingkai_taman', 'pot_',
+  'roset', 'keranjang', 'vas_meja', 'bangku', 'sepeda', 'air_mancur', 'kolam_air', 'mangkuk_air', 'pelataran_santai', 'ruang_santai',
+  'cincin_', 'alas_', 'tiang_inti', 'pegunungan_kalimantan', 'hutan_jauh'];
+function hideNajibEnvironment(root, env) {
+  env.grass.visible = false;
+  const match = (o) => { for (let a = o; a; a = a.parent) for (const n of [a.name, a.userData?.component]) if (n && ENV_PARTS.some((p) => n.startsWith(p))) return true; return false; };
+  for (const r of [root, env.grass.parent]) r?.traverse((o) => { if (o.isMesh && match(o)) o.visible = false; });
 }
 
 // deps: stage, orbit, info, walk, loading ({set, done}), options ({applyOptions}), audio
@@ -110,6 +152,8 @@ export async function loadHouse({ stage, orbit, info, walk, loading, options, au
       }
     }
   });
+  house.outdoorMaterials = outdoorSkipsLanterns(asm.root);
+  if (params.get('env') === '0') hideNajibEnvironment(asm.root, env);   // ?env=0: bandingkan tanpa lingkungan taman
   scene.add(asm.root);
   audio?.attachToSape(asm.instanceGroups);
 
@@ -164,6 +208,15 @@ export async function loadHouse({ stage, orbit, info, walk, loading, options, au
   loading.set(0.72, 'Menyiapkan cahaya dan bayangan…');
   const t1 = performance.now();
   try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('shader precompile failed', e); }
+  // Juga varian untuk keadaan siang/malam yang sebaliknya: bayangan lampion hanya ada di malam hari, dan jumlah peta
+  // bayangan adalah bagian dari program shader. Tiap material menyimpan kedua programnya, jadi menekan Malam nanti
+  // hanya berganti program, tanpa kompilasi ulang yang membuat gambar tersendat.
+  if (house.lampLights.length) {
+    const night = document.getElementById('opt-night').checked;
+    setLamps(house.lampLights, house.lampCores, { on: document.getElementById('opt-lamps').checked, shadows: document.getElementById('opt-lamp-shadows').checked, night: !night });
+    try { await renderer.compileAsync(scene, camera); } catch (e) { console.warn('shader precompile failed', e); }
+    options.applyOptions();
+  }
 
   // 8. Satu frame pemanasan tersembunyi dengan frustum culling mati: tiap mesh dan tekstur terunggah ke GPU dan tiap peta
   //    bayangan statis (matahari, dan enam sisi tiap lampu) digambar SEKARANG, di balik tulisan "Preparing".

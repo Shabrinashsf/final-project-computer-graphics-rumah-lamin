@@ -38,7 +38,7 @@ src/
     stage.js               Renderer, scene, kamera, matahari, kabut, siang/malam
     loader.js              Urutan memuat rumah sampai frame pertama
     assemble.js            Memuat GLB, bayangan, collider, titik lampu, GPU instancing
-    environment.js         Langit fisik, cahaya ambient dari langit, tanah jauh
+    environment.js         Langit fisik, cahaya ambient dari langit, tanah jauh, gunung, hutan jauh, rumput 3D berangin
     lamps.js, lamp-pool.js Cahaya lampion (PointLight) dan kolam cahaya
     chunk.js               Memotong atap raksasa jadi sel agar frustum culling bekerja
     quality.js, perf.js    Pengaturan kualitas dan penurun kualitas otomatis
@@ -104,6 +104,12 @@ tests/                     Tes otomatis (npm test)
 | Kompresi geometri (Draco) | `tools/lib/glb-compress.mjs`; dekoder di `assemble.js` | `DRACOLoader` |
 | Pemuat model (glTF) | `src/viewer/assemble.js` | `GLTFLoader` |
 | Menggambar hanya saat berubah | `src/main.js`, `src/state.js` | `needsRender`, loop `setAnimationLoop` |
+| Animasi angin rumput dan daun (shader verteks) | `src/viewer/environment.js` (rumput), `src/viewer/loader.js` (daun `Daun_Ranting`) | `onBeforeCompile`, `uTime`; dibatasi `WIND_FPS` di `main.js` |
+| Rumput 3D (20.000 helai, petak 12 m agar frustum culling bekerja, Lambert) | `src/viewer/environment.js` | `InstancedMesh` per petak di grup `rumput_3d`; disembunyikan di kualitas Rendah (`quality.js`) |
+| LOD rumput (mengecil 16–24 m, petak jauh tidak digambar) | `src/viewer/environment.js` | `GRASS_NEAR`, `GRASS_FAR`, `cullGrass()` (dipanggil di loop `main.js`) |
+| Bayangan lampion hanya di malam hari; shader siang dan malam dikompilasi saat loading | `src/viewer/lamps.js` `setLamps`, `src/viewer/loader.js` langkah 7 | `castShadow`, `compileAsync` |
+| Resolusi: Otomatis maks 1x, Tinggi maks 1,5x | `src/ui/settings.js` | `qualityPlan` |
+| Material luar tidak menghitung lentera | `src/viewer/environment.js` `skipLanternLights`; `loader.js` `outdoorSkipsLanterns` | `ShaderChunk.lights_fragment_begin` |
 | Pra-kompilasi shader, frame pemanasan | `src/viewer/loader.js` | langkah 7 dan 8 |
 | Penyesuaian kualitas otomatis (LOD sederhana) | `src/viewer/perf.js`, `quality.js`, `lamp-pool.js` | |
 | **Tabrakan** (AABB, lingkaran lawan kotak) | `src/walk/collision.js` | `stepPlayer`, `pushOut` |

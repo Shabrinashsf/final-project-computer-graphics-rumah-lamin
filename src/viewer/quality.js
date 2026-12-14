@@ -2,8 +2,8 @@
 // pengatur otomatis (governor, perf.js) yang menurunkan kualitas sendiri kalau gambar tersendat.
 //
 // Urutan penghematan governor (yang paling hemat dulu):
-//   1. lampu jadi kolam 4 cahaya di dekat pengunjung   2. bayangan lampu dimatikan
-//   3. resolusi 1x   4. resolusi 0,75x
+//   1. rumput 3D disembunyikan   2. bayangan lampu dimatikan (malam)   3. resolusi 1x   4. resolusi 0,75x
+// Lampu tidak pernah diubah jadi kolam 4 cahaya otomatis: semua lampion tetap menyala saat pengunjung berjalan.
 // ?perf=off mematikan governor (untuk benchmark).
 import { createGovernor } from './perf.js';
 import { LAMP } from './lamps.js';
@@ -19,8 +19,8 @@ export function createQuality({ stage, options, walk, hints }) {
   let governorOn = params.get('perf') !== 'off';   // pengaturan Kualitas mematikannya untuk Tinggi / Rendah
 
   const governor = params.get('perf') === 'off' ? { tick: () => null, reset() {} } : createGovernor([
-    { name: 'lamp pool (4 lights near you)', applicable: () => !LAMP.pool && !LAMP.merge && house.lampLights.length > 0, apply: () => { LAMP.pool = true; options.rebuildLamps(); } },
-    { name: 'lamp shadows off', applicable: () => $('opt-lamp-shadows').checked, apply: () => { $('opt-lamp-shadows').checked = false; options.applyOptions(); } },
+    { name: 'grass off', applicable: () => stage.env.grass.visible, apply: () => { stage.env.grass.visible = false; redraw(); } },
+    { name: 'lamp shadows off', applicable: () => $('opt-lamps').checked && $('opt-night').checked && $('opt-lamp-shadows').checked, apply: () => { $('opt-lamp-shadows').checked = false; options.applyOptions(); } },
     { name: 'resolution 1x', applicable: () => renderer.getPixelRatio() > 1, apply: () => stage.setResolution(1) },
     { name: 'resolution 0.75x', applicable: () => renderer.getPixelRatio() > 0.75, apply: () => stage.setResolution(0.75) },
   ]);
@@ -35,7 +35,7 @@ export function createQuality({ stage, options, walk, hints }) {
       checkEl.appendChild(el);
     }
     el.textContent = `Auto: ${step} (frames took ${avg.toFixed(0)} ms on average)`;
-    const said = { 'lamp pool (4 lights near you)': 'cahaya lampu disederhanakan', 'lamp shadows off': 'bayangan lampu dimatikan', 'resolution 1x': 'resolusi diturunkan', 'resolution 0.75x': 'resolusi diturunkan lagi' }[step];
+    const said = { 'grass off': 'rumput 3D disembunyikan', 'lamp pool (4 lights near you)': 'cahaya lampu disederhanakan', 'lamp shadows off': 'bayangan lampu dimatikan', 'resolution 1x': 'resolusi diturunkan', 'resolution 0.75x': 'resolusi diturunkan lagi' }[step];
     hints.toast(`Gambar tersendat, jadi ${said ?? 'kualitas diturunkan'} otomatis. Atur di Pengaturan › Kualitas.`);
     governor.reset();
   }
@@ -50,6 +50,7 @@ export function createQuality({ stage, options, walk, hints }) {
       const pool = params.get('pool') === '1' ? true : params.get('pool') === '0' ? false : plan.lampPool;   // ?pool=1 / ?pool=0 memaksa satu mode
       if (pool !== LAMP.pool && !LAMP.merge) { LAMP.pool = pool; if (house.lampLights.length) options.rebuildLamps(); }
       if (renderer.getPixelRatio() !== plan.pixelRatio) stage.setResolution(plan.pixelRatio);
+      stage.env.grass.visible = s.quality !== 'low';   // rumput 3D (20.000 helai) hanya di Otomatis / Tinggi
       governor.reset();
       if (key !== null) options.applyOptions();   // saat awal, loadHouse() yang menerapkannya sebelum frame pertama
     }

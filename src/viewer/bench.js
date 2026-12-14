@@ -49,9 +49,13 @@ export async function runBench(n, { stage, orbit, options }) {
       }
     });
   }
+  // ?hide=a,b hides objects by name (e.g. rumput_3d, pegunungan_kalimantan, hutan_jauh_tajuk) to see what each one costs
+  const hide = new Set((params.get('hide') ?? '').split(',').filter(Boolean));
+  if (hide.size) scene.traverse((o) => { if (hide.has(o.name)) o.visible = false; });
   const px = new Uint8Array(4);
   const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);   // reading a pixel waits until the GPU has finished
   const measure = async (frames) => {
+    stage.env.cullGrass?.(camera);                             // LOD rumput seperti di loop render
     renderer.render(scene, camera); sync();                    // warm-up: compiles the shaders
     renderer.info.reset();
     const t0 = await now();
@@ -64,6 +68,29 @@ export async function runBench(n, { stage, orbit, options }) {
     d.id = id; d.className = 'dim'; d.textContent = text;
     checkEl.appendChild(d);
   };
+  // ?ab=a,b;c;d&rounds=R measures set-ups one after the other in one page: first everything visible, then with each
+  // ';'-separated group hidden (a name matches objects / components whose name starts with it)
+  // ';'-separated group hidden (names of objects or of components, e.g. rumput_3d or pohon_tinggi). Median per set-up.
+  if (params.has('ab')) {
+    const groups = params.get('ab').split(';').map((g) => g.split(',').filter(Boolean));
+    const owners = (o) => { const n = []; for (let a = o; a; a = a.parent) { n.push(a.name); if (a.userData?.component) n.push(a.userData.component); } return n; };
+    const members = groups.map((g) => { const set = new Set(g), list = []; scene.traverse((o) => { if (o.isMesh && owners(o).some((n) => [...set].some((g) => n?.startsWith(g)))) list.push(o); }); return list; });
+    const configs = [{ name: 'semua', list: [] }, ...groups.map((g, i) => ({ name: `tanpa ${g.join('+')}`, list: members[i] }))];
+    const times = configs.map(() => []);
+    let calls = [];
+    for (let r = 0; r < Number(params.get('rounds') || 3); r++) {
+      for (const [i, c] of configs.entries()) {
+        for (const o of c.list) o.visible = false;
+        times[i].push(await measure(n));
+        calls[i] = `${Math.round(renderer.info.render.calls / n)} dc/${Math.round(renderer.info.render.triangles / n / 1000)}k tri`;
+        for (const o of c.list) o.visible = true;
+      }
+    }
+    const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+    const base = med(times[0]);
+    show('bench', 'bench ' + configs.map((c, i) => `${c.name} [${members[i - 1]?.length ?? 0} mesh]: ${med(times[i]).toFixed(0)} ms (${(med(times[i]) / base * 100).toFixed(0)}%, ${calls[i]})`).join(' | '));
+    return;
+  }
   // ?matrix=R measures several lamp set-ups one after the other, R rounds, and reports the median of
   // each relative to "lamps off". Measuring them in turn in one page keeps a changing machine load
   // (turbo, other programs) from favouring one of them.

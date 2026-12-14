@@ -31,7 +31,7 @@ export function createStage(app) {
   // Layar beresolusi tinggi dibatasi 1,5x: 2x berarti 78 % lebih banyak piksel tanpa beda yang terlihat.
   // 'high-performance' meminta GPU terpisah di laptop yang punya dua GPU.
   const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));   // pengaturan Kualitas menyesuaikannya (Tinggi: sampai 1,5x)
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = SRGBColorSpace;
   // Tone mapping AgX: kayu tetap cokelat (ACES membuatnya oranye), langit dan ornamen putih turun halus.

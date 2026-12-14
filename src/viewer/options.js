@@ -7,6 +7,10 @@
 //   highlight    sorot placeholder      night     siang/malam
 //   lamps        nyalakan lampion       lamp-shadows  bayangan lampion
 //
+// OPTIMASI: semua lampion tetap menyala siang dan malam, tetapi bayangan lampion hanya di malam hari (lamps.js,
+// setLamps): siang hari lampion redup dan bayangannya tak terlihat, padahal 9 peta bayangan kubus dibaca di tiap
+// piksel rumah. loader.js mengompilasi shader untuk siang dan malam saat layar loading, jadi menekan Malam tidak tersendat.
+//
 // Aturan penting: lampu, bayangan, dan malam harus ditentukan SEBELUM frame pertama; mengubahnya
 // belakangan memaksa semua material dikompilasi ulang (lambat).
 import { setHighlight } from './debug.js';

@@ -13,7 +13,8 @@
 //                     ?face=derajat             arah badan untuk ?pose
 //                     ?fly=x,y,z                posisi awal kamera spectator
 //   Info              ?info=<id>  ?koleksi=<id>  ?hover=<id>  (dibaca di loader.js)
-//   Pengukuran        ?bench=N  ?matrix=R  ?dbg=...  ?clock=<url>  (bench.js)
+//   Pengukuran        ?bench=N  ?matrix=R  ?ab=...  ?hide=...  ?dbg=...  ?clock=<url>  (bench.js)
+//                     ?fps (pengukur fps / frame terlama)  ?env=0 (tanpa taman, pohon, rumput 3D, gunung, hutan jauh)
 export const params = new URLSearchParams(location.search);
 
 const vec = (s) => (s ? s.split(',').map(Number) : null);

@@ -147,7 +147,8 @@ export function setLamps(lights, cores, { on, shadows, night }) {
     const base = night ? LAMP.intensity : LAMP.dayIntensity;
     l.userData.base = base;
     l.intensity = l.userData.pool ? base * (l.userData.w ?? 1) : l.userData.n * base;
-    l.castShadow = on && shadows && l.userData.primary && (l.userData.pool || LAMP.shadowZones.includes(l.userData.zone));
+    l.castShadow = on && shadows && night && l.userData.primary &&   // bayangan lampion hanya di malam hari
+      (l.userData.pool || LAMP.shadowZones.includes(l.userData.zone));
     l.shadow.needsUpdate = true;
   }
   for (const m of cores) m.material.emissiveIntensity = on ? LAMP.glow : 0;

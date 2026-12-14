@@ -94,13 +94,14 @@ export function saveSettings(storage, settings) {
 }
 
 // What the quality choice means for the renderer. dpr: window.devicePixelRatio.
-//   auto: the frame-time governor (perf.js) may lower shadows / resolution; start at up to 1.5x
+//   auto: the frame-time governor (perf.js) may lower shadows / resolution; at most 1x (on a sharp laptop screen
+//         1.5x means 2.25x the pixels for a difference that is hard to see)
 //   high: governor off, up to 1.5x, lamp shadows as chosen (switched on when "Tinggi" is picked)
-//   low:  governor off, lamp shadows off, 0.75x..1x, and the cheaper lantern light pool (4 lights near the visitor)
+//   low:  governor off, lamp shadows off, 0.75x..1x (every lantern stays lit: no 4-light pool, ?pool=1 still forces it)
 export function qualityPlan(settings, dpr = 1) {
   const d = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
-  if (settings.quality === 'low') return { governor: false, lampShadows: false, lampPool: true, pixelRatio: Math.max(0.75, Math.min(1, d * 0.75)) };
-  return { governor: settings.quality === 'auto', lampShadows: settings.lampShadows, lampPool: false, pixelRatio: Math.min(d, 1.5) };
+  if (settings.quality === 'low') return { governor: false, lampShadows: false, lampPool: false, pixelRatio: Math.max(0.75, Math.min(1, d * 0.75)) };
+  return { governor: settings.quality === 'auto', lampShadows: settings.lampShadows, lampPool: false, pixelRatio: Math.min(d, settings.quality === 'high' ? 1.5 : 1) };
 }
 
 export const TEXT_SCALE = { s: 0.9, m: 1, l: 1.15 };

@@ -11,11 +11,34 @@
 import {
   BufferGeometry, CircleGeometry, Color, CubeCamera, CylinderGeometry, DoubleSide,
   Float32BufferAttribute, FloatType, HalfFloatType, IcosahedronGeometry, InstancedMesh,
-  LightProbe, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry,
-  RepeatWrapping, RingGeometry, Scene, SRGBColorSpace, TextureLoader, WebGLCubeRenderTarget,
+  LightProbe, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, Object3D, PlaneGeometry,
+  Group, RepeatWrapping, RingGeometry, Scene, ShaderChunk, SRGBColorSpace, TextureLoader, WebGLCubeRenderTarget,
 } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { LightProbeGenerator } from 'three/addons/lights/LightProbeGenerator.js';
+
+// OPTIMASI: material luar ruangan (rumput 3D, tanah jauh, gunung, hutan) tidak dihitung terhadap lentera.
+// Three.js menghitung SETIAP PointLight di adegan untuk SETIAP piksel material yang diterangi, termasuk membaca
+// 9 peta bayangan kubus lentera, walaupun lentera itu tergantung di dalam rumah, puluhan meter dari rumput.
+// Untuk material ini bagian lampu titik dibuang dari shader fragmen (ShaderChunk.lights_fragment_begin):
+// mereka tetap diterangi matahari (dengan bayangannya), langit (LightProbe) dan cahaya hemisfer.
+const POINT_LIGHTS = /#if \( NUM_POINT_LIGHTS > 0 \) && defined\( RE_Direct \)[\s\S]*?#pragma unroll_loop_end\s*#endif/;
+const OUTDOOR_LIGHTS = ShaderChunk.lights_fragment_begin.replace(POINT_LIGHTS, '');
+// dan di shader verteks: koordinat bayangan lentera (9 perkalian matriks per verteks) tidak dihitung lagi
+const POINT_SHADOW_COORDS = /#if NUM_POINT_LIGHT_SHADOWS > 0\s*#pragma unroll_loop_start[\s\S]*?#pragma unroll_loop_end\s*#endif/;
+const OUTDOOR_SHADOW_VERTEX = ShaderChunk.shadowmap_vertex.replace(POINT_SHADOW_COORDS, '');
+export function skipLanternLights(material) {
+  if (OUTDOOR_LIGHTS === ShaderChunk.lights_fragment_begin) return material;   // versi three.js lain: biarkan apa adanya
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', OUTDOOR_LIGHTS);
+    shader.vertexShader = shader.vertexShader.replace('#include <shadowmap_vertex>', OUTDOOR_SHADOW_VERTEX);
+  };
+  // program shader di-cache per kunci: kunci ini memisahkannya dari material biasa yang tampak sama
+  material.customProgramCacheKey = () => `outdoor|${before.toString()}`;
+  return material;
+}
 
 export const ENV = {
   // Preetham sky, a clear but humid tropical day: a little haze (turbidity), a deep blue zenith, a soft sun glow
@@ -143,7 +166,7 @@ export function createEnvironment(renderer, scene, { sunDirection, onLoad } = {}
   }
   const far = new Mesh(
     farGeo,
-    new MeshStandardMaterial({ map: grassMap, normalMap: grassNormal, roughness: 0.96, metalness: 0 }),
+    skipLanternLights(new MeshStandardMaterial({ map: grassMap, normalMap: grassNormal, roughness: 0.96, metalness: 0 })),
   );
   far.name = 'tanah_jauh';
   far.rotation.x = -Math.PI / 2;
@@ -200,7 +223,7 @@ export function createEnvironment(renderer, scene, { sunDirection, onLoad } = {}
   mountainGeo.computeVertexNormals();
   const mountains = new Mesh(
     mountainGeo,
-    new MeshStandardMaterial({ map: mtnTex, vertexColors: true, roughness: 0.94, metalness: 0.02, flatShading: true }),
+    skipLanternLights(new MeshStandardMaterial({ map: mtnTex, vertexColors: true, roughness: 0.94, metalness: 0.02, flatShading: true })),
   );
   mountains.name = 'pegunungan_kalimantan';
   mountains.receiveShadow = false;
@@ -209,11 +232,22 @@ export function createEnvironment(renderer, scene, { sunDirection, onLoad } = {}
   mountains.updateMatrix();
   scene.add(mountains);
 
-  // 3D Grass Blades (20,000 tapered curved blades via InstancedMesh + GPU wind & gradient shader, 1 draw call)
+  // Rumput 3D: 20.000 helai meruncing (InstancedMesh) dengan angin dan gradasi warna di shader.
+  // OPTIMASI: helai dibagi ke petak GRASS_TILE x GRASS_TILE m, satu InstancedMesh per petak dengan bounding sphere
+  // sendiri. Dulu satu InstancedMesh menutupi seluruh halaman, sehingga bounding sphere-nya selalu terlihat dan
+  // ke-20.000 helai digambar walau kamera di dalam rumah atau menghadap ke tempat lain. Sekarang frustum culling
+  // membuang petak di luar pandangan, dan three.js bisa mengurutkan petak dekat-ke-jauh (lebih banyak piksel
+  // yang ditolak uji kedalaman sebelum di-shading). Helai punya 3 segmen (6 segitiga), bukan 4 (8 segitiga).
   const grassCount = 20000;
+  const GRASS_TILE = 12;
+  // LOD jarak: helai mengecil mulus antara GRASS_NEAR dan GRASS_FAR meter dari kamera (di shader verteks), dan petak
+  // yang seluruhnya lebih jauh dari GRASS_FAR tidak digambar sama sekali (cullGrass). Helai jauh hanya selebar
+  // satu-dua piksel: hampir tak terlihat, tetapi GPU tetap men-shading blok 2x2 piksel untuk tiap segitiga tipis itu.
+  // Di kejauhan tekstur rumput tanah sudah cukup.
+  const GRASS_NEAR = 16, GRASS_FAR = 24;
   const bladeW = 0.068;
   const bladeH = 0.34;
-  const grassGeo = new PlaneGeometry(bladeW, bladeH, 1, 4);
+  const grassGeo = new PlaneGeometry(bladeW, bladeH, 1, 3);
   grassGeo.translate(0, bladeH / 2, 0); // pivot at root y = 0
   const gPosAttr = grassGeo.getAttribute('position');
   for (let i = 0; i < gPosAttr.count; i++) {
@@ -228,10 +262,10 @@ export function createEnvironment(renderer, scene, { sunDirection, onLoad } = {}
   grassGeo.computeVertexNormals();
 
   const grassUniforms = { uTime: { value: 0 } };
-  const grass3DMat = new MeshStandardMaterial({
+  // OPTIMASI: Lambert (difus saja) alih-alih Standard (PBR dengan pantulan GGX): helai rumput sekecil ini tidak
+  // menampakkan kilap, dan BRDF difus jauh lebih murah per piksel untuk ribuan helai yang menutupi layar.
+  const grass3DMat = new MeshLambertMaterial({
     color: 0xffffff,
-    roughness: 0.72,
-    metalness: 0.0,
     side: DoubleSide,
   });
   grass3DMat.onBeforeCompile = (shader) => {
@@ -245,6 +279,8 @@ export function createEnvironment(renderer, scene, { sunDirection, onLoad } = {}
       `
       #include <begin_vertex>
       vHeightPercent = clamp(uv.y, 0.0, 1.0);
+      vec4 instRoot = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      transformed *= 1.0 - smoothstep(${GRASS_NEAR.toFixed(1)}, ${GRASS_FAR.toFixed(1)}, distance(instRoot.xyz, cameraPosition));
       vec4 instWorld = instanceMatrix * vec4(transformed, 1.0);
       float wave1 = sin(uTime * 1.9 + instWorld.x * 0.75 + instWorld.z * 0.65);
       float wave2 = cos(uTime * 1.3 + instWorld.x * 0.35 - instWorld.z * 0.55);
@@ -267,11 +303,7 @@ export function createEnvironment(renderer, scene, { sunDirection, onLoad } = {}
     );
   };
 
-  const grass3D = new InstancedMesh(grassGeo, grass3DMat, grassCount);
-  grass3D.name = 'rumput_3d';
-  grass3D.receiveShadow = true;
-  grass3D.castShadow = false;
-
+  skipLanternLights(grass3DMat);   // setelah onBeforeCompile angin di atas: patch-nya dirangkai
   const gDummy = new Object3D();
   const gCol = new Color();
   let gPlaced = 0;
@@ -280,6 +312,7 @@ export function createEnvironment(renderer, scene, { sunDirection, onLoad } = {}
     gSeed = (gSeed * 1664525 + 1013904223) >>> 0;
     return gSeed / 4294967296;
   };
+  const tiles = new Map();   // "ix,iz" -> [{ matrix, color }]
   let attempts = 0;
   while (gPlaced < grassCount && attempts < grassCount * 6) {
     attempts++;
@@ -302,27 +335,37 @@ export function createEnvironment(renderer, scene, { sunDirection, onLoad } = {}
     gDummy.rotation.set((nextGRand() - 0.5) * 0.25, nextGRand() * Math.PI * 2, (nextGRand() - 0.5) * 0.25);
     gDummy.scale.set(scaleW, scaleH, scaleW);
     gDummy.updateMatrix();
-    grass3D.setMatrixAt(gPlaced, gDummy.matrix);
+    const tile = `${Math.floor(gx / GRASS_TILE)},${Math.floor(gz / GRASS_TILE)}`;
+    (tiles.get(tile) ?? tiles.set(tile, []).get(tile)).push({ matrix: gDummy.matrix.clone() });
 
     gCol.setHSL(0.25 + (nextGRand() - 0.5) * 0.05, 0.48 + nextGRand() * 0.2, 0.65 + nextGRand() * 0.35);
-    grass3D.setColorAt(gPlaced, gCol);
+    tiles.get(tile).at(-1).color = gCol.clone();
     gPlaced++;
   }
-  grass3D.count = gPlaced;
-  grass3D.instanceMatrix.needsUpdate = true;
-  if (grass3D.instanceColor) grass3D.instanceColor.needsUpdate = true;
+  const grass3D = new Group();
+  grass3D.name = 'rumput_3d';
+  for (const [key, blades] of tiles) {
+    const tile = new InstancedMesh(grassGeo, grass3DMat, blades.length);
+    tile.name = `rumput_3d_${key}`;
+    tile.receiveShadow = true;
+    tile.castShadow = false;
+    blades.forEach((b, i) => { tile.setMatrixAt(i, b.matrix); tile.setColorAt(i, b.color); });
+    tile.computeBoundingSphere();
+    tile.boundingSphere.radius += 0.15;   // ujung helai bergoyang sedikit keluar dari posisi diamnya
+    grass3D.add(tile);
+  }
   scene.add(grass3D);
 
   // Distant forest belt (120 instanced trees in just 2 draw calls around the 44..92 m perimeter)
   const treeCount = 120;
   const trunkInst = new InstancedMesh(
     new CylinderGeometry(0.28, 0.48, 7.5, 6),
-    new MeshStandardMaterial({ color: 0x4b3624, roughness: 0.95 }),
+    skipLanternLights(new MeshStandardMaterial({ color: 0x4b3624, roughness: 0.95 })),
     treeCount,
   );
   const crownInst = new InstancedMesh(
     new IcosahedronGeometry(3.2, 1),
-    new MeshStandardMaterial({ color: 0x3b632d, roughness: 0.88 }),
+    skipLanternLights(new MeshStandardMaterial({ color: 0x3b632d, roughness: 0.88 })),
     treeCount,
   );
   trunkInst.name = 'hutan_jauh_batang';
@@ -369,6 +412,14 @@ export function createEnvironment(renderer, scene, { sunDirection, onLoad } = {}
     ground: far,
     ready,   // resolves when the sky light probe has its coefficients
     timeUniform: grassUniforms.uTime,
+    grass: grass3D,   // grup petak rumput 3D (quality.js menyembunyikannya di kualitas Rendah)
+    // dipanggil sebelum tiap render: petak rumput di luar jarak LOD disembunyikan
+    cullGrass(camera) {
+      for (const tile of grass3D.children) {
+        const sph = tile.boundingSphere;
+        tile.visible = sph.center.distanceTo(camera.position) - sph.radius < GRASS_FAR;
+      }
+    },
     update(time) {
       grassUniforms.uTime.value = time;
     },

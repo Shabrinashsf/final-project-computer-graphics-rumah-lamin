@@ -92,6 +92,7 @@ const walk = createWalkMode({
 const quality = createQuality({ stage, options, walk, hints });
 
 // ---- Info: hotspot dan benda pamer sebagai satu daftar, dengan penanda, sorotan, kartu, dan panel lengkap (ui/info.js).
+// Orbit: mouse di atas benda menyorotnya, klik membukanya. Jalan: bidik dengan titik silang dalam jangkauan, E membuka (lagi: panel lengkap).
 const INFO_REACH = 3.5;   // m, seberapa dekat pengunjung harus berdiri untuk membaca sebuah benda
 const koleksiEl = $('koleksi');
 const info = createInfo({
@@ -123,21 +124,24 @@ const roomStatus = createRoomStatus({ app, hud });
 window.__ui = { info, hud };   // untuk konsol dan skrip screenshot
 
 // ---------------------------------------------------------------- input
+// Di mode jalan kursor terkunci pada kanvas, jadi roda mouse tidak sampai ke panel: selama panel terbuka, roda menggulirnya.
 window.addEventListener('wheel', (e) => {
   if (!info.panelOpen() || !walk.pointer.isLocked) return;
-  koleksiEl.querySelector('.k-body')?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 32 : 1) });
+  koleksiEl.querySelector('.k-body')?.scrollBy({ top: e.deltaY * (e.deltaMode === 1 ? 32 : 1) });   // isinya bergulir, judulnya tetap
   e.preventDefault();
 }, { passive: false });
 
 renderer.domElement.addEventListener('click', (e) => {
   if (state.walking) {
-    if (!walk.pointer.isLocked && !walk.touch.enabled) walk.pointer.lock();
+    if (!walk.pointer.isLocked && !walk.touch.enabled) walk.pointer.lock();   // layar sentuh tak punya pointer lock: ia menyeret
     return;
   }
   hud.closeSettings();
   info.click(e);
 });
 
+// Esc saat kursor terkunci hanya melepas kunci (browser menyimpan tombolnya): lalu kartu / panel mendapat fokus agar
+// tombolnya bisa dipakai, atau, kalau tak ada yang terbuka, pengaturan terbuka (menu jeda). Mengunci lagi menutup pengaturan.
 walk.pointer.addEventListener('unlock', () => {
   walk.clearKeys();
   if (!state.walking) return;
@@ -159,18 +163,18 @@ window.addEventListener('keydown', (e) => {
     if (!hud.closeSettings()) info.escape();
     return;
   }
-  if (isTypingTarget(e.target)) return;
+  if (isTypingTarget(e.target)) return;    // panah / huruf di kontrol pengaturan tetap di sana
   const once = !e.repeat;
-  if (e.code === 'KeyI' && once && !e.ctrlKey && !e.metaKey) { hud.toggleInfo(); return; }
-  if (e.code === 'KeyV' && once && state.walking) { walk.setPerspective(nextPerspective(state.perspective)); return; }
-  if (e.code === 'KeyE' && once && state.walking && state.perspective !== 'spectator') { info.pressE(); return; }
-  if (e.code === 'KeyF' && once) { walk.setMode(!state.walking); return; }
-  if (e.code === 'KeyH' && once) { hints.toggleHelp(); return; }
-  if (e.code === 'KeyR' && once && !state.walking) { goHome(); return; }
-  if (e.code === 'KeyG' && once) { toggleFullscreen(); return; }
-  if (e.code === 'KeyM' && once && state.walking) { hud.set('minimap', !hud.settings.minimap); return; }
-  if (e.code === 'KeyL' && once && state.walking) { walk.toggleFlashlight(); return; }
-  if (state.walking) walk.keyDown(e);
+  if (e.code === 'KeyI' && once && !e.ctrlKey && !e.metaKey) { hud.toggleInfo(); return; }                              // I: info otomatis
+  if (e.code === 'KeyV' && once && state.walking) { walk.setPerspective(nextPerspective(state.perspective)); return; }   // V: ganti sudut pandang
+  if (e.code === 'KeyE' && once && state.walking && state.perspective !== 'spectator') { info.pressE(); return; }       // E: baca benda yang dibidik
+  if (e.code === 'KeyF' && once) { walk.setMode(!state.walking); return; }                                             // F: jalan / orbit
+  if (e.code === 'KeyH' && once) { hints.toggleHelp(); return; }                                                        // H: bantuan
+  if (e.code === 'KeyR' && once && !state.walking) { goHome(); return; }                                                // R: pandangan awal
+  if (e.code === 'KeyG' && once) { toggleFullscreen(); return; }                                                       // G: layar penuh
+  if (e.code === 'KeyM' && once && state.walking) { hud.set('minimap', !hud.settings.minimap); return; }               // M: denah kecil
+  if (e.code === 'KeyL' && once && state.walking) { walk.toggleFlashlight(); return; }                                  // L: senter
+  if (state.walking) walk.keyDown(e);                                                                                   // WASD, Shift, Spasi, Q, Ctrl
 });
 window.addEventListener('keyup', (e) => walk.keyUp(e.code));
 window.addEventListener('blur', () => walk.clearKeys());
@@ -179,33 +183,50 @@ bindToolbar({ goHome });
 
 // ---------------------------------------------------------------- mulai
 const loading = createLoading();
-options.applyUrl();
+options.applyUrl();   // opsi URL untuk saklar dan lampu, sebelum rumah dimuat
 if (params.has('bench')) runBench(Math.max(1, Number(params.get('bench')) || 5), { stage, orbit, options });
 loadHouse({ stage, orbit, info, walk, loading, options, audio });
 
 // ---------------------------------------------------------------- loop render
+// Menggambar hanya kalau ada yang berubah: saat berjalan (kamera selalu bergerak), saat kamera orbit bergerak atau masih
+// meluncur berhenti (damping), dan setelah perubahan opsi, ukuran, atau mode. Adegan yang diam tidak memakai GPU,
+// sehingga laptop tetap dingin dan senyap. Angin (rumput dan daun, env.update) ikut bergerak di setiap frame yang
+// digambar; hanya di kualitas "Tinggi" angin juga digambar saat kamera diam, dibatasi WIND_FPS.
+const WIND_FPS = 30;
+// ?fps: pengukur kelancaran di pojok kiri bawah (fps saat bergerak dan frame terlama per detik = tersendat)
+const fpsEl = params.has('fps') ? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fps-meter' }) : null;
+if (fpsEl) fpsEl.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:500;padding:4px 8px;font:12px/1.4 monospace;color:#fff;background:rgb(0 0 0/60%);border-radius:4px;pointer-events:none';
+let fpsFrames = 0, fpsWorst = 0, fpsT0 = performance.now();
+function meterFps(now, gap, moving) {
+  if (moving) { fpsFrames++; fpsWorst = Math.max(fpsWorst, gap); }
+  if (now - fpsT0 < 1000) return;
+  fpsEl.textContent = fpsFrames ? `${Math.round(fpsFrames * 1000 / (now - fpsT0))} fps · terlama ${fpsWorst.toFixed(0)} ms` : 'diam (tidak menggambar)';
+  fpsFrames = 0; fpsWorst = 0; fpsT0 = now;
+}
 let last = performance.now();
 let lastRender = 0;
 renderer.setAnimationLoop((now) => {
   if (!state.ready) return;
   const dt = Math.min((now - last) / 1000, 0.05);
   last = now;
-  stage.env.update(now * 0.001);
-  let draw = true;
+  let moving = false;
   if (state.walking) {
     walk.frame(dt);
     const at = walk.position();
     roomStatus.update(at, walk.yaw());
     roomStatus.updateStartHint(!walk.touch.enabled && !walk.pointer.isLocked && !hud.settingsOpen && !info.isOpen());
-  } else {
-    orbit.update();
-  }
-  if (house.lampLights.length) updateLamps(house.lampLights, walk.lampFocus(), dt);
-  if (!draw) return;
+    moving = true;
+  } else if (orbit.update()) moving = true;
+  if (house.lampLights.length && updateLamps(house.lampLights, walk.lampFocus(), dt)) moving = true;   // kolam cahaya mengikuti pengunjung
+  const wind = hud.settings.quality === 'high' && now - lastRender >= 1000 / WIND_FPS;
+  if (!moving && !state.needsRender && !wind) return;
   state.needsRender = false;
+  if (hud.settings.quality !== 'low') stage.env.update(now * 0.001);   // waktu angin untuk shader rumput dan daun
+  stage.env.cullGrass(camera);   // LOD rumput: petak jauh tidak digambar
   renderer.render(stage.scene, camera);
-  info.frame(now);
-  const gap = lastRender ? now - lastRender : 0;
+  info.frame(now);                                   // penanda, sorotan, petunjuk, dan kartu mengikuti tampilan baru
+  const gap = lastRender ? now - lastRender : 0;    // selang sejak frame yang digambar sebelumnya
   lastRender = now;
-  quality.tick(gap);
+  if (fpsEl) meterFps(now, gap, moving);
+  if (moving) quality.tick(gap);   // governor hanya menilai frame gerak, bukan frame angin yang sengaja dijarangkan
 });
