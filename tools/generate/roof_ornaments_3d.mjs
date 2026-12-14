@@ -14,7 +14,7 @@
 // Placement (component-local, X width / Y up / Z depth):
 //   crests: centred on the ridge line z = -5.00; the lowest point is sunk SINK into the ridge cap
 //           (cap top y = RIDGE_TOP_Y); the outer edge of the end crests sits on the ridge ends x = +-15.90.
-//   front panel: same plane as the approved 2D panel, (0, 0.14, 7.50) in atap_usei_tengah.
+//   front panel: embedded into the front fascia board of atap_usei_tengah at (0, 0.07, 7.33).
 import fs from 'node:fs';
 import path from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
@@ -42,7 +42,7 @@ const ASSETS = [
     source: '02b_Ornamen_Ujung_Atap_Mirror(1).png', translation: [13.7, RIDGE_TOP_Y - SINK, RIDGE_Z],
     description: 'Crest ujung kanan: cermin crest kiri, tepi luar sejajar ujung bubungan' },
   { name: 'Ornamen_Depan_Horizontal', part: 'ornamen_3d_depan_horizontal.glb', component: 'atap_usei_tengah',
-    source: 'Ornamen_Depan_Horizontal.png', translation: [0, 0.14, 7.5],
+    source: 'Ornamen_Depan_Horizontal.png', translation: [0, 0.07, 7.33],
     description: 'Panel horizontal depan 15,70 m: 3 modul ukir tembus 3D (satu mesh, tiga instance)' },
 ];
 

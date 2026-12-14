@@ -440,6 +440,89 @@ def add_slope(meshes, trim_mesh, origin, uaxis, vaxis, umin, umax, slope_len,
             'max_course_rise_m': (row_count - 1) * COURSE_RISE,
         })
 
+
+def clip_polygon_halfspace(poly, signed_distance):
+    """Clip a convex triangle/polygon to signed_distance(vertex) >= 0."""
+    if not poly:
+        return []
+    def interpolate(a, b, t):
+        p = tuple(a[0][k] + (b[0][k] - a[0][k]) * t for k in range(3))
+        n = tuple(a[1][k] + (b[1][k] - a[1][k]) * t for k in range(3))
+        nl = math.sqrt(sum(v*v for v in n))
+        if nl > 1e-12:
+            n = tuple(v/nl for v in n)
+        uv = tuple(a[2][k] + (b[2][k] - a[2][k]) * t for k in range(2))
+        return (p, n, uv)
+    out = []
+    prev = poly[-1]
+    d_prev = signed_distance(prev[0])
+    prev_in = d_prev >= -1e-10
+    for curr in poly:
+        d_curr = signed_distance(curr[0])
+        curr_in = d_curr >= -1e-10
+        if curr_in != prev_in:
+            denom = d_prev - d_curr
+            if abs(denom) > 1e-14:
+                out.append(interpolate(prev, curr, d_prev / denom))
+        if curr_in:
+            out.append(curr)
+        prev, d_prev, prev_in = curr, d_curr, curr_in
+    return out
+
+
+def emit_clipped_polygon(mesh, poly):
+    """Triangulate one clipped convex polygon, preserving its original winding."""
+    if len(poly) < 3:
+        return
+    p0, n0, uv0 = poly[0]
+    for i in range(1, len(poly)-1):
+        p1, n1, uv1 = poly[i]
+        p2, n2, uv2 = poly[i+1]
+        area2 = math.sqrt(sum(v*v for v in cross(vsub(p1, p0), vsub(p2, p0))))
+        if area2 > 1e-10:
+            mesh.tri(p0, p1, p2, n0, n1, n2, uv0, uv1, uv2)
+
+
+def clip_atang_against_main_roof(meshes):
+    """Remove the hidden/interior Atang roof below the main roof's rear slope.
+
+    Atang-local coordinates: world z = z - 12.5. The main roof's rear slope
+    runs from world z=-10.1 to -5.0 with a 3.0 m rise over 5.1 m. Both
+    components share the same anchor height, so in Atang-local coordinates:
+        y = 3.0 * (z - 2.4) / 5.1, for z >= 2.4.
+    The exterior Atang roof behind the main eave (z < 2.4) remains unchanged.
+    In the overlap zone, only geometry above the main roof plane is retained,
+    so the outer roof stays continuous while the inner underside is removed.
+    """
+    z_eave = 2.4
+    slope = 3.0 / 5.1
+    input_triangles = changed_triangles = output_triangles = 0
+    for mesh in meshes:
+        clipped = Mesh(mesh.name, mesh.material_index)
+        p, n, uv, indices = mesh.p, mesh.n, mesh.uv, mesh.i
+        for k in range(0, len(indices), 3):
+            input_triangles += 1
+            tri = []
+            for idx in indices[k:k+3]:
+                tri.append(((p[idx*3], p[idx*3+1], p[idx*3+2]),
+                            (n[idx*3], n[idx*3+1], n[idx*3+2]),
+                            (uv[idx*2], uv[idx*2+1])))
+            low = clip_polygon_halfspace(tri, lambda q: z_eave - q[2])
+            before = len(clipped.i)
+            emit_clipped_polygon(clipped, low)
+            low_indices = len(clipped.i) - before
+            high = clip_polygon_halfspace(tri, lambda q: q[2] - z_eave)
+            high = clip_polygon_halfspace(high, lambda q: q[1] - slope * (q[2] - z_eave))
+            before = len(clipped.i)
+            emit_clipped_polygon(clipped, high)
+            high_indices = len(clipped.i) - before
+            if low_indices + high_indices != 3:
+                changed_triangles += 1
+        output_triangles += len(clipped.i) // 3
+        mesh.p, mesh.n, mesh.uv, mesh.i = clipped.p, clipped.n, clipped.uv, clipped.i
+    print(f'Atang/main-roof trim: clipped {changed_triangles:,}/{input_triangles:,} triangles; '
+          f'{output_triangles:,} triangles retained outside/above the main roof plane.')
+
 def add_box(mesh, x0,y0,z0,x1,y1,z1):
     # Axis-aligned cuboid, triangulated per face with flat outward normals.
     corners={
@@ -502,6 +585,8 @@ def make_component(name, kind, half_width=None, validation=None):
         add_box(trim,-half-0.05,0,7.24,half+0.05,0.14,7.36)
     else:
         raise ValueError(kind)
+    if kind == 'atang':
+        clip_atang_against_main_roof([*meshes, trim])
     return [*meshes,trim]
 
 # ---------- Minimal GLB writer (no dependencies) ----------
